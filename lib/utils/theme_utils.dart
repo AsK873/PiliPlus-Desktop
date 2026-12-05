@@ -1,5 +1,7 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_tokens.dart';
+import 'package:PiliPlus/models/common/theme/dark_theme_color.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -9,6 +11,13 @@ import 'package:flutter/foundation.dart' show PlatformDispatcher;
 import 'package:material_ui/material_ui.dart';
 
 abstract final class ThemeUtils {
+  /// 标准桌面（浅色/标准深色）界面装饰使用中性色；黑色/纯黑/移动端返回 false。
+  static bool useNeutralDesktopChrome(Brightness brightness) =>
+      PlatformUtils.isDesktop &&
+      !Pref.isPureBlackTheme &&
+      (brightness == Brightness.light ||
+          Pref.darkThemeColor == DarkThemeColor.standard);
+
   static late ThemeData lightTheme;
 
   static late ThemeData darkTheme;
@@ -59,9 +68,26 @@ abstract final class ThemeUtils {
       );
     }
 
+    final useStandardDesktopColors =
+        PlatformUtils.isDesktop &&
+        (!isDark ||
+            (!Pref.isPureBlackTheme &&
+                Pref.darkThemeColor == DarkThemeColor.standard));
+    final scheme = useStandardDesktopColors
+        ? AppThemeColors.apply(colorScheme)
+        : colorScheme;
+    final desktopLayer = useStandardDesktopColors
+        ? scheme.surfaceContainer
+        : scheme.surface;
+
     final theme = ThemeData(
       useMaterial3: true,
-      colorScheme: colorScheme,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: useStandardDesktopColors
+          ? scheme.surface
+          : null,
+      canvasColor: useStandardDesktopColors ? scheme.surface : null,
+      applyElevationOverlayColor: useStandardDesktopColors ? false : null,
       fontFamily: fontFamily,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
@@ -69,7 +95,10 @@ abstract final class ThemeUtils {
         titleSpacing: 0,
         centerTitle: false,
         scrolledUnderElevation: 0,
-        backgroundColor: colorScheme.surface,
+        backgroundColor: desktopLayer,
+        surfaceTintColor: useStandardDesktopColors
+            ? Colors.transparent
+            : null,
         // 页面标题：桌面端走「桌面字号阶」的页面标题档（18），
         // 移动端保持原 16（未改动，见 DesktopTokens.fontPageTitle）。
         titleTextStyle: TextStyle(
@@ -78,24 +107,51 @@ abstract final class ThemeUtils {
               : 16,
           fontWeight: fontWeight,
           fontFamily: fontFamily,
-          color: colorScheme.onSurface,
+          color: scheme.onSurface,
         ),
       ),
       // Tab 标题：桌面端 14 → 16（桌面字号阶「分组/Tab 标题」），
       // 移动端传 null → 与改动前完全一致（TabBarThemeData 为空时
       // TabBar 取 Material3 默认 titleSmall 14）。
       tabBarTheme: PlatformUtils.isDesktop
-          ? const TabBarThemeData(
-              labelStyle: TextStyle(fontSize: DesktopTokens.fontSectionTitle),
-              unselectedLabelStyle: TextStyle(
+          ? TabBarThemeData(
+              labelStyle: const TextStyle(
                 fontSize: DesktopTokens.fontSectionTitle,
               ),
+              unselectedLabelStyle: const TextStyle(
+                fontSize: DesktopTokens.fontSectionTitle,
+              ),
+              labelColor: useStandardDesktopColors ? scheme.onSurface : null,
+              unselectedLabelColor: useStandardDesktopColors
+                  ? scheme.onSurfaceVariant
+                  : null,
+              indicatorColor: useStandardDesktopColors
+                  ? scheme.onSurface
+                  : null,
+              overlayColor: useStandardDesktopColors
+                  ? WidgetStatePropertyAll(
+                      scheme.onSurface.withValues(alpha: 0.04),
+                    )
+                  : null,
             )
           : null,
       // 桌面端：BottomSheet 统一为固定尺寸弹层（详见下面 bottomSheetTheme）
       navigationBarTheme: NavigationBarThemeData(
-        surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
+        surfaceTintColor: useStandardDesktopColors
+            ? Colors.transparent
+            : isDark
+            ? colorScheme.surfaceContainerHighest
+            : null,
       ),
+      navigationRailTheme: useStandardDesktopColors
+          ? NavigationRailThemeData(backgroundColor: desktopLayer)
+          : null,
+      bottomNavigationBarTheme: useStandardDesktopColors
+          ? BottomNavigationBarThemeData(
+              backgroundColor: desktopLayer,
+              elevation: 0,
+            )
+          : null,
       snackBarTheme: SnackBarThemeData(
         elevation: 20,
         actionTextColor: colorScheme.primary,
@@ -108,13 +164,23 @@ abstract final class ThemeUtils {
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
+        color: useStandardDesktopColors ? scheme.surfaceContainer : null,
+        surfaceTintColor: useStandardDesktopColors
+            ? Colors.transparent
+            : isDark
+            ? colorScheme.surfaceContainerHighest
+            : null,
       ),
       cardTheme: CardThemeData(
         elevation: 1,
         margin: EdgeInsets.zero,
+        color: useStandardDesktopColors ? scheme.surfaceContainer : null,
         shadowColor: Colors.transparent,
-        surfaceTintColor: isDark ? colorScheme.onSurfaceVariant : null,
+        surfaceTintColor: useStandardDesktopColors
+            ? Colors.transparent
+            : isDark
+            ? colorScheme.onSurfaceVariant
+            : null,
       ),
       progressIndicatorTheme: isDark
           ? ProgressIndicatorThemeData(
@@ -129,13 +195,19 @@ abstract final class ThemeUtils {
           fontSize: 18,
           fontWeight: fontWeight,
           fontFamily: fontFamily,
-          color: colorScheme.onSurface,
+          color: scheme.onSurface,
         ),
-        backgroundColor: colorScheme.surface,
+        backgroundColor: desktopLayer,
+        surfaceTintColor: useStandardDesktopColors
+            ? Colors.transparent
+            : null,
         constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: colorScheme.surface,
+        backgroundColor: desktopLayer,
+        surfaceTintColor: useStandardDesktopColors
+            ? Colors.transparent
+            : null,
         shape: const RoundedRectangleBorder(
           borderRadius: Style.bottomSheetRadius,
         ),
@@ -186,11 +258,65 @@ abstract final class ThemeUtils {
         collapsedShape: Border(),
       ),
       listTileTheme: const ListTileThemeData(controlAffinity: .leading),
-      filledButtonTheme: const FilledButtonThemeData(
-        style: ButtonStyle(
-          shadowColor: WidgetStatePropertyAll(Colors.transparent),
-        ),
-      ),
+      filledButtonTheme: useStandardDesktopColors
+          ? FilledButtonThemeData(
+              style: ButtonStyle(
+                shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+                backgroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.disabled)) {
+                    return scheme.onSurface.withValues(alpha: 0.12);
+                  }
+                  return scheme.surfaceContainerHighest;
+                }),
+                foregroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.disabled)) {
+                    return scheme.onSurface.withValues(alpha: 0.38);
+                  }
+                  return scheme.onSurface;
+                }),
+                overlayColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.disabled)) return null;
+                  return scheme.onSurface.withValues(alpha: 0.08);
+                }),
+              ),
+            )
+          : const FilledButtonThemeData(
+              style: ButtonStyle(
+                shadowColor: WidgetStatePropertyAll(Colors.transparent),
+              ),
+            ),
+      textButtonTheme: useStandardDesktopColors
+          ? TextButtonThemeData(
+              style: ButtonStyle(
+                foregroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.disabled)) {
+                    return scheme.onSurface.withValues(alpha: 0.38);
+                  }
+                  return scheme.onSurface;
+                }),
+                overlayColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.disabled)) return null;
+                  return scheme.onSurface.withValues(alpha: 0.06);
+                }),
+              ),
+            )
+          : null,
+      outlinedButtonTheme: useStandardDesktopColors
+          ? OutlinedButtonThemeData(
+              style: ButtonStyle(
+                foregroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.disabled)) {
+                    return scheme.onSurface.withValues(alpha: 0.38);
+                  }
+                  return scheme.onSurface;
+                }),
+                overlayColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.disabled)) return null;
+                  return scheme.onSurface.withValues(alpha: 0.06);
+                }),
+              ),
+            )
+          : null,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: ZoomPageTransitionsBuilder(),
@@ -201,8 +327,10 @@ abstract final class ThemeUtils {
     if (isDark && Pref.isPureBlackTheme) {
       return darkenTheme(theme);
     }
-    // 桌面端深色模式背景配色（仅覆盖「主功能区」背景；侧栏由主壳单独绘制）
-    if (isDark && PlatformUtils.isDesktop) {
+    // 仅「黑色」独立配色继续走旧覆盖；标准深色已直接使用新规范令牌。
+    if (isDark &&
+        PlatformUtils.isDesktop &&
+        Pref.darkThemeColor != DarkThemeColor.standard) {
       return applyDesktopDarkBackground(theme);
     }
     return theme;

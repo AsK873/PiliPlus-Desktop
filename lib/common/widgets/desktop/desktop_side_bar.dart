@@ -148,13 +148,17 @@ class DesktopNavTile extends StatelessWidget {
     required this.onTap,
     required this.leading,
     required this.label,
+    this.sidebarColor,
     this.trailing,
     this.tooltip,
   });
 
   final ColorScheme colorScheme;
 
-  /// 选中态：secondaryContainer@0.55 底色 + onSecondaryContainer 文字，w600
+  /// 实际侧栏背景色；用于选中/悬停/按下时的中性叠加
+  final Color? sidebarColor;
+
+  /// 选中态：onSurface 8% 叠加实际侧栏背景，文字使用 onSurface
   final bool selected;
 
   final VoidCallback onTap;
@@ -181,15 +185,26 @@ class DesktopNavTile extends StatelessWidget {
       horizontal: metrics.padH,
       vertical: metrics.padV,
     );
+    final baseSidebar = sidebarColor ?? colorScheme.surface;
+    final selectedBackground = Color.alphaBlend(
+      colorScheme.onSurface.withValues(alpha: 0.08),
+      baseSidebar,
+    );
+    final hoverColor = Color.alphaBlend(
+      colorScheme.onSurface.withValues(alpha: 0.04),
+      baseSidebar,
+    );
+    final pressedColor = colorScheme.onSurface.withValues(alpha: 0.06);
     final Widget tile = Padding(
       padding: _Dimens.tileMargin,
       child: Material(
-        color: selected
-            ? colorScheme.secondaryContainer.withValues(alpha: 0.55)
-            : Colors.transparent,
+        color: selected ? selectedBackground : Colors.transparent,
         borderRadius: radius,
         child: InkWell(
           borderRadius: radius,
+          hoverColor: hoverColor,
+          splashColor: pressedColor,
+          highlightColor: pressedColor,
           onTap: onTap,
           child: Padding(
             padding: tilePad,
@@ -198,7 +213,7 @@ class DesktopNavTile extends StatelessWidget {
                 IconTheme(
                   data: IconThemeData(
                     color: selected
-                        ? colorScheme.onSecondaryContainer
+                        ? colorScheme.onSurface
                         : colorScheme.onSurfaceVariant,
                     size: metrics.icon,
                   ),
@@ -215,7 +230,7 @@ class DesktopNavTile extends StatelessWidget {
                       fontWeight:
                           selected ? FontWeight.w600 : FontWeight.w400,
                       color: selected
-                          ? colorScheme.onSecondaryContainer
+                          ? colorScheme.onSurface
                           : colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -242,12 +257,14 @@ class DesktopSideBar extends StatelessWidget {
     required this.mainController,
     required this.colorScheme,
     required this.onSelect,
+    this.sidebarColor,
     this.onSelectShortcut,
     this.onSelectMsg,
   });
 
   final MainController mainController;
   final ColorScheme colorScheme;
+  final Color? sidebarColor;
   final ValueChanged<int> onSelect;
 
   /// 快捷入口回调：宿主在桌面主内容区就地显示后返回 true（不走路由）；
@@ -259,6 +276,11 @@ class DesktopSideBar extends StatelessWidget {
   final VoidCallback? onSelectMsg;
 
   static const double width = _Dimens.width;
+
+  /// 品牌占位图标：标准桌面中性，黑色主题保留主题色。
+  Color get _decorativeIconColor => sidebarColor == const Color(0xFF0E1114)
+      ? colorScheme.primary
+      : colorScheme.onSurfaceVariant;
 
   @override
   Widget build(BuildContext context) {
@@ -318,7 +340,7 @@ class DesktopSideBar extends StatelessWidget {
             errorBuilder: (context, error, stack) => Icon(
               Icons.play_circle_fill,
               size: _Dimens.logo,
-              color: colorScheme.primary,
+              color: _decorativeIconColor,
             ),
           ),
           const SizedBox(width: _Dimens.brandGap),
@@ -608,6 +630,7 @@ class DesktopSideBar extends StatelessWidget {
   }) {
     return DesktopNavTile(
       colorScheme: colorScheme,
+      sidebarColor: sidebarColor,
       selected: selected,
       onTap: onTap,
       leading: leading,
@@ -664,7 +687,7 @@ class DesktopSideBar extends StatelessWidget {
                   Icons.person_rounded,
                   // 未登录占位头像的人像与账号区图标同尺寸（原为写死的 18）
                   size: _Dimens.accountIcon,
-                  color: colorScheme.primary,
+                  color: _decorativeIconColor,
                 ),
               ),
             const SizedBox(width: _Dimens.accountGap),

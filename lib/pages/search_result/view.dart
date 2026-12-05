@@ -15,6 +15,7 @@ import 'package:PiliPlus/pages/search_panel/user/view.dart';
 import 'package:PiliPlus/pages/search_panel/video/view.dart';
 import 'package:PiliPlus/pages/search_result/controller.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -200,7 +201,9 @@ class _SearchResultPageState extends State<SearchResultPage>
                 borderRadius: const BorderRadius.all(Radius.circular(20)),
               ),
               indicatorSize: TabBarIndicatorSize.tab,
-              labelColor: theme.colorScheme.onSecondaryContainer,
+              labelColor: ThemeUtils.useNeutralDesktopChrome(theme.colorScheme.brightness)
+                  ? theme.colorScheme.onSurface
+                  : theme.colorScheme.onSecondaryContainer,
               labelStyle:
                   TabBarTheme.of(
                     context,
@@ -208,7 +211,9 @@ class _SearchResultPageState extends State<SearchResultPage>
                   const TextStyle(fontSize: 13),
               dividerColor: Colors.transparent,
               dividerHeight: 0,
-              unselectedLabelColor: theme.colorScheme.outline,
+              unselectedLabelColor: ThemeUtils.useNeutralDesktopChrome(theme.colorScheme.brightness)
+                  ? theme.colorScheme.onSurfaceVariant
+                  : theme.colorScheme.outline,
               tabAlignment: TabAlignment.start,
               onTap: (index) {
                 if (!_tabController.indexIsChanging) {

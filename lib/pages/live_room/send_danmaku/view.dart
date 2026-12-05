@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/live.dart';
@@ -56,7 +57,7 @@ class _ReplyPageState extends CommonRichTextPubPageState<LiveSendDmPanel> {
           constraints: const BoxConstraints(maxWidth: 640),
           decoration: BoxDecoration(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-            color: theme.colorScheme.surface,
+            color: AppThemeColors.layerOf(theme.colorScheme),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

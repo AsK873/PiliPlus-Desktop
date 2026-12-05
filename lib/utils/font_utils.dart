@@ -20,6 +20,7 @@ import 'package:win32/win32.dart';
 typedef AppFont = ({String? fontFamily, bool isCustom});
 
 abstract final class FontUtils {
+  static const kFontName = 'customFont.otf';
   static final _fonts = <String>{};
   static bool _initialized = false;
 
@@ -53,7 +54,7 @@ abstract final class FontUtils {
   static String? get fontFamily => _appFont.fontFamily;
   static bool get isCustom => _appFont.isCustom;
 
-  static final fontFile = File(path.join(appSupportDirPath, 'customFont.otf'));
+  static final fontFile = File(path.join(appSupportDirPath, kFontName));
 
   static Future<void>? init() {
     if (isCustom) {

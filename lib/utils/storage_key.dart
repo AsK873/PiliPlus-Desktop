@@ -25,6 +25,9 @@ abstract final class SettingBoxKey {
       enableOnlineTotal = 'enableOnlineTotal',
       superChatType = 'superChatType',
       fullScreenSCWidth = 'fullScreenSCWidth',
+      enableFullScreenSC = 'enableFullScreenSC',
+      fullScreenSCOpacity = 'fullScreenSCOpacity',
+      fullScreenSCScale = 'fullScreenSCScale',
       keyboardControl = 'keyboardControl',
       pauseOnMinimize = 'pauseOnMinimize',
       pgcSkipType = 'pgcSkipType',
@@ -56,6 +59,7 @@ abstract final class SettingBoxKey {
       banWordForRecommend = 'banWordForRecommend',
       applyFilterToRelatedVideos = 'applyFilterToRelatedVideos',
       autoUpdate = 'autoUpdate',
+      updateLastNotifiedTag = 'updateLastNotifiedTag',
       maxCacheSize = 'maxCacheSize',
       defaultShowComment = 'defaultShowComment',
       replySortType = 'replySortType',
@@ -106,6 +110,7 @@ abstract final class SettingBoxKey {
       showMedal = 'showMedal',
       enableLivePhoto = 'enableLivePhoto',
       showSeekPreview = 'showSeekPreview',
+      cachePlayInfo = 'cachePlayInfo',
       showDmChart = 'showDmChart',
       enableCommAntifraud = 'enableCommAntifraud',
       biliSendCommAntifraud = 'biliSendCommAntifraud',
@@ -115,6 +120,8 @@ abstract final class SettingBoxKey {
       darkThemeColor = 'darkThemeColor',
       antiGoodsDyn = 'antiGoodsDyn',
       antiGoodsReply = 'antiGoodsReply',
+      blockAtOnlyReply = 'blockAtOnlyReply',
+      blockReplyAtCount = 'blockReplyAtCount',
       expandDynLivePanel = 'expandDynLivePanel',
       springDescription = 'springDescription',
       enableHttp2 = 'enableHttp2',
@@ -168,8 +175,9 @@ abstract final class SettingBoxKey {
       desktopVolume = 'desktopVolume',
       showTrayIcon = 'showTrayIcon',
       uiScale = 'uiScale',
-      // PiP 是否锁定视频宽高比（默认 true ＝ 保持既有等比缩放行为）
-      pipLockAspectRatio = 'pipLockAspectRatio';
+          // PiP 是否锁定视频宽高比（默认 true ＝ 保持既有等比缩放行为）
+          pipLockAspectRatio =
+          'pipLockAspectRatio';
 
   static const String subtitlePreferenceV2 = 'subtitlePreferenceV2',
       enableDragSubtitle = 'enableDragSubtitle',

@@ -362,6 +362,12 @@ class _SearchPageState extends State<SearchPage> {
                     onLongPress: PlatformUtils.isMobile
                         ? _searchController.onLongSelect
                         : null,
+                    onSecondaryTapDown: PlatformUtils.isDesktop
+                        ? (details) => _searchController.onSecondaryTapHistory(
+                            list[index],
+                            details.globalPosition,
+                          )
+                        : null,
                     height: 1,
                     maxLines: 1,
                     fontSize: 14,

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/theme/playlist_colors.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
@@ -64,7 +65,7 @@ class _MediaListPanelState extends State<MediaListPanel>
   @override
   Widget buildPage(ThemeData theme) {
     return Material(
-      color: theme.colorScheme.surface,
+      color: PlaylistColors.of(theme.colorScheme),
       child: Column(
         children: [
           Container(

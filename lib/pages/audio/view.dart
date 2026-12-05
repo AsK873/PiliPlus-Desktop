@@ -35,6 +35,7 @@ import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/common/widgets/image_viewer/desktop_image_preview.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -948,9 +949,27 @@ class _AudioPageState extends State<AudioPage> {
                   children: [
                     Center(
                       child: GestureDetector(
-                        onTap: () => PageUtils.imageView(
-                          imgList: [SourceModel(url: cover)],
-                        ),
+                        onTap: () async {
+                          if (PlatformUtils.isDesktop) {
+                            final image = await resolveDesktopPreviewImageSize(
+                              context,
+                              DesktopPreviewImage(url: cover),
+                            );
+                            if (!context.mounted) return;
+                            showDesktopImagePreview(
+                              context,
+                              images: [image],
+                              options: DesktopPreviewOptions(
+                                host: DesktopPreviewHost.heroRoute,
+                                heroTags: [cover],
+                              ),
+                            );
+                            return;
+                          }
+                          PageUtils.imageView(
+                            imgList: [SourceModel(url: cover)],
+                          );
+                        },
                         child: fromHero(
                           tag: cover,
                           child: NetworkImgLayer(

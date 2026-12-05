@@ -51,6 +51,7 @@ import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/forward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/mpv_convert_webp.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/play_pause_btn.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/player_colors.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/volume_control.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
@@ -429,7 +430,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         icon: const Icon(
           Icons.skip_previous,
           size: 22,
-          color: Colors.white,
+          color: PlayerColors.icon,
         ),
         onTap: () {
           if (!introController.prevPlay()) {
@@ -446,7 +447,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         icon: const Icon(
           Icons.skip_next,
           size: 22,
-          color: Colors.white,
+          color: PlayerColors.icon,
         ),
         onTap: () {
           if (!introController.nextPlay()) {
@@ -482,7 +483,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 child: const Icon(
                   Icons.show_chart,
                   size: 22,
-                  color: Colors.white,
+                  color: PlayerColors.icon,
                 ),
               ),
               onTap: () => videoDetailController.showDmTrendChart.value = !show,
@@ -515,7 +516,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                       child: Text(
                         type.label,
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: PlayerColors.icon,
                           fontSize: 13,
                         ),
                       ),
@@ -527,7 +528,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(
                 type.label,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: const TextStyle(color: PlayerColors.icon, fontSize: 13),
               ),
             ),
           );
@@ -547,7 +548,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 child: const Icon(
                   CustomIcons.view_headline_rotate_90,
                   size: 22,
-                  color: Colors.white,
+                  color: PlayerColors.icon,
                 ),
               ),
               onTap: widget.showViewPoints,
@@ -572,7 +573,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         icon: const Icon(
           Icons.list,
           size: 22,
-          color: Colors.white,
+          color: PlayerColors.icon,
         ),
         onTap: () {
           if (videoDetailController.isFileSource) {
@@ -642,7 +643,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                       child: Text(
                         boxFit.desc,
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: PlayerColors.icon,
                           fontSize: 13,
                         ),
                       ),
@@ -654,7 +655,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(
                 fit.desc,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: const TextStyle(color: PlayerColors.icon, fontSize: 13),
               ),
             ),
           );
@@ -682,7 +683,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                   value: '',
                   child: Text(
                     "关闭翻译",
-                    style: TextStyle(color: Colors.white, fontSize: 13),
+                    style: TextStyle(color: PlayerColors.icon, fontSize: 13),
                   ),
                 ),
                 ...list.map(
@@ -691,7 +692,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     value: e.lang,
                     child: Text(
                       e.title!,
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      style: const TextStyle(color: PlayerColors.icon, fontSize: 13),
                     ),
                   ),
                 ),
@@ -702,7 +703,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 child: const Icon(
                   Icons.translate,
                   size: 18,
-                  color: Colors.white,
+                  color: PlayerColors.icon,
                 ),
               ),
             );
@@ -733,7 +734,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     child: const Text(
                       "关闭字幕",
                       style: TextStyle(
-                        color: Colors.white,
+                        color: PlayerColors.icon,
                         fontSize: 13,
                       ),
                     ),
@@ -747,7 +748,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                         e.lanDoc ?? e.lan,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const .new(color: Colors.white, fontSize: 13),
+                        style: const .new(color: PlayerColors.icon, fontSize: 13),
                       ),
                     );
                   }),
@@ -760,12 +761,12 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     ? const Icon(
                         Icons.closed_caption_off_outlined,
                         size: 22,
-                        color: Colors.white,
+                        color: PlayerColors.icon,
                       )
                     : const Icon(
                         Icons.closed_caption_off_rounded,
                         size: 22,
-                        color: Colors.white,
+                        color: PlayerColors.icon,
                       ),
               ),
             );
@@ -794,7 +795,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     onTap: () => plPlayerController.setPlaybackSpeed(speed),
                     child: Text(
                       "${speed}X",
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      style: const TextStyle(color: PlayerColors.icon, fontSize: 13),
                       semanticsLabel: "$speed倍速",
                     ),
                   ),
@@ -805,7 +806,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
               "${plPlayerController.playbackSpeed}X",
-              style: const TextStyle(color: Colors.white, fontSize: 13),
+              style: const TextStyle(color: PlayerColors.icon, fontSize: 13),
               semanticsLabel: "${plPlayerController.playbackSpeed}倍速",
             ),
           ),
@@ -870,7 +871,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     child: Text(
                       item.newDesc ?? '',
                       style: enabled
-                          ? const TextStyle(color: Colors.white, fontSize: 13)
+                          ? const TextStyle(color: PlayerColors.icon, fontSize: 13)
                           : const TextStyle(
                               color: Color(0x62FFFFFF),
                               fontSize: 13,
@@ -884,7 +885,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(
                 currentVideoQa.shortDesc,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: const TextStyle(color: PlayerColors.icon, fontSize: 13),
               ),
             ),
           );
@@ -897,8 +898,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         height: 30,
         tooltip: isFullScreen ? '退出全屏' : '全屏',
         icon: isFullScreen
-            ? const Icon(Icons.fullscreen_exit, size: 24, color: Colors.white)
-            : const Icon(Icons.fullscreen, size: 24, color: Colors.white),
+            ? const Icon(Icons.fullscreen_exit, size: 24, color: PlayerColors.icon)
+            : const Icon(Icons.fullscreen, size: 24, color: PlayerColors.icon),
         onTap: () =>
             plPlayerController.triggerFullScreen(status: !isFullScreen),
         onSecondaryTap: () => plPlayerController.triggerFullScreen(
@@ -920,8 +921,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         height: 30,
         tooltip: isFullScreen ? '退出全屏' : '网页全屏',
         icon: isFullScreen
-            ? const Icon(Icons.close_fullscreen, size: 24, color: Colors.white)
-            : const Icon(Icons.fit_screen, size: 24, color: Colors.white),
+            ? const Icon(Icons.close_fullscreen, size: 24, color: PlayerColors.icon)
+            : const Icon(Icons.fit_screen, size: 24, color: PlayerColors.icon),
         onTap: () => plPlayerController.triggerFullScreen(
           status: !isFullScreen,
           inAppFullScreen: true,
@@ -935,6 +936,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       .playOrPause,
       .time,
       if (!isNotFileSource || anySeason) ...[.pre, .next],
+      if (PlatformUtils.isDesktop) .volume,
     ];
 
     final flag =
@@ -942,12 +944,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     final List<BottomControlType> userSpecifyItemRight = [
       if (isNotFileSource && plPlayerController.showDmChart) .dmChart,
       if (plPlayerController.isAnim) .superResolution,
-      if (isNotFileSource && plPlayerController.showViewPoints) .viewPoints,
+      if (plPlayerController.showViewPoints) .viewPoints,
       if (isNotFileSource && anySeason) .episode,
       if (flag) .fit,
       if (isNotFileSource) .aiTranslate,
       .subtitle,
-      if (PlatformUtils.isDesktop) .volume,
       .speed,
       if (isNotFileSource && flag) .qa,
       if (PlatformUtils.isDesktop && !plPlayerController.isDesktopPip)
@@ -1145,10 +1146,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         if (!plPlayerController.hasToasted) {
           plPlayerController
             ..seekToPos = null
-            ..hasToasted = true;
-          if (plPlayerController.showSeekPreview) {
-            plPlayerController.showPreview.value = false;
-          }
+            ..hasToasted = true
+            ..hidePreviewIfNeeded();
           SmartDialog.showAttach(
             targetContext: context,
             alignment: .center,
@@ -1475,8 +1474,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     final primary = isFullScreen && colorScheme.isLight
         ? colorScheme.inversePrimary
         : colorScheme.primary;
-    late final thumbGlowColor = primary.withAlpha(80);
-    late final bufferedBarColor = primary.withValues(alpha: 0.4);
     const TextStyle textStyle = TextStyle(
       color: Colors.white,
       fontSize: 12,
@@ -1576,7 +1573,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                   child: Obx(
                     () => AnimatedOpacity(
                       curve: Curves.easeInOut,
-                      opacity: plPlayerController.isSeeking.value ? 1.0 : 0.0,
+                      opacity:
+                          plPlayerController.isSeeking.value &&
+                              plPlayerController.hoverDx == null
+                          ? 1.0
+                          : 0.0,
                       duration: const Duration(milliseconds: 150),
                       child: Container(
                         decoration: const BoxDecoration(
@@ -1658,7 +1659,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                           ),
                           const SizedBox(width: 2.0),
                           Text(
-                            '${(volume * 100.0).round()}%',
+                            '${(volume / plPlayerController.maxVolume * 100.0).round()}%',
                             style: const TextStyle(
                               fontSize: 13.0,
                               color: Colors.white,
@@ -1761,6 +1762,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                           BottomControl(
                             maxWidth: maxWidth,
                             isFullScreen: isFullScreen,
+                            animCtr: _animationController,
+                            uiScale: _playerUiScale,
                             controller: plPlayerController,
                             videoDetailController: videoDetailController,
                             buildBottomControl: () => buildBottomControl(
@@ -1884,11 +1887,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                             progress: plPlayerController.progress,
                             buffered: plPlayerController.buffered.value,
                             total: plPlayerController.duration.value,
-                            progressBarColor: primary,
-                            baseBarColor: const Color(0x33FFFFFF),
-                            bufferedBarColor: bufferedBarColor,
-                            thumbColor: primary,
-                            thumbGlowColor: thumbGlowColor,
+                            progressBarColor: PlayerColors.progressPlayed,
+                            baseBarColor: PlayerColors.progressBase,
+                            bufferedBarColor: PlayerColors.progressBuffered,
+                            thumbColor: PlayerColors.thumb,
+                            thumbGlowColor: PlayerColors.thumbGlow,
                             barHeight: 3.5,
                             thumbRadius: 2.5,
                           ),
@@ -2210,16 +2213,24 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             child: Obx(
               () {
                 final videoFit = plPlayerController.videoFit.value;
+                // PiP：窗口可自由缩放 ⇒ 画面必须保持原始宽高比。
+                // 仅把"会拉伸"的档位降级为 contain：fill 与强制比例档
+                // （ratio_4x3 / ratio_16x9）；cover/none/scaleDown 等无损档位保留。
+                final pipKeepRatio = plPlayerController.isDesktopPip &&
+                    (videoFit.boxFit == BoxFit.fill ||
+                        videoFit.aspectRatio != null);
+                final fit = pipKeepRatio ? BoxFit.contain : videoFit.boxFit;
+                final aspectRatio = pipKeepRatio ? null : videoFit.aspectRatio;
                 return Transform.flip(
                   flipX: plPlayerController.flipX.value,
                   flipY: plPlayerController.flipY.value,
                   child: FittedBox(
-                    fit: videoFit.boxFit,
+                    fit: fit,
                     alignment: widget.alignment,
                     child: SimpleVideo(
                       controller: plPlayerController.videoController!,
                       fill: widget.fill,
-                      aspectRatio: videoFit.aspectRatio,
+                      aspectRatio: aspectRatio,
                     ),
                   ),
                 );

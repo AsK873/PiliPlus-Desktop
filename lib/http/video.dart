@@ -1074,6 +1074,7 @@ abstract final class VideoHttp {
   static Future<LoadingState<VideoShotData>> videoshot({
     required String bvid,
     required int cid,
+    int index = 1,
   }) async {
     final res = await Request().get(
       Api.videoshot,
@@ -1081,7 +1082,7 @@ abstract final class VideoHttp {
         // 'aid': IdUtils.bv2av(_bvid),
         'bvid': bvid,
         'cid': cid,
-        'index': 1,
+        'index': index,
       },
       options: Options(
         headers: {

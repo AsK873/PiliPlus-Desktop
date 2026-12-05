@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'dart:math';
 
 import 'package:PiliPlus/common/style.dart';
@@ -554,7 +555,7 @@ class _DynamicDetailPageState
           ),
           Container(
             decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
+              color: AppThemeColors.layerOf(theme.colorScheme),
               border: Border(
                 top: BorderSide(
                   color: theme.colorScheme.outline.withValues(alpha: 0.08),
@@ -668,7 +669,7 @@ class _DynamicDetailPageState
       ),
     );
     return SliverFloatingHeaderWidget(
-      backgroundColor: theme.colorScheme.surface,
+      backgroundColor: AppThemeColors.layerOf(theme.colorScheme),
       child: child,
     );
   }

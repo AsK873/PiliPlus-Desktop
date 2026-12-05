@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
@@ -383,7 +384,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
   }
 
   Widget _buildHeader(ThemeData theme) => SliverFloatingHeaderWidget(
-    backgroundColor: theme.colorScheme.surface,
+    backgroundColor: AppThemeColors.layerOf(theme.colorScheme),
     child: Padding(
       padding: const EdgeInsets.fromLTRB(12, 2.5, 6, 2.5),
       child: Row(

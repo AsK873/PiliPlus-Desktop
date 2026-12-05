@@ -508,6 +508,9 @@ abstract final class Pref {
   static bool get showSeekPreview =>
       _setting.get(SettingBoxKey.showSeekPreview, defaultValue: true);
 
+  static bool get cachePlayInfo =>
+      _setting.get(SettingBoxKey.cachePlayInfo, defaultValue: true);
+
   static bool get showDmChart =>
       _setting.get(SettingBoxKey.showDmChart, defaultValue: false);
 
@@ -527,18 +530,29 @@ abstract final class Pref {
   static bool get isPureBlackTheme =>
       _setting.get(SettingBoxKey.isPureBlackTheme, defaultValue: false);
 
-  /// 桌面端深色模式背景配色；默认「深灰色」（与既有深色主题接近）
-  static DarkThemeColor get darkThemeColor =>
-      DarkThemeColor.values[_setting.get(
-        SettingBoxKey.darkThemeColor,
-        defaultValue: DarkThemeColor.gray.index,
-      )];
+  /// 桌面端深色模式背景配色；默认使用新全局色彩规范
+  static DarkThemeColor get darkThemeColor {
+    final index = _setting.get(
+      SettingBoxKey.darkThemeColor,
+      defaultValue: DarkThemeColor.standard.index,
+    );
+    if (index is! int || index < 0 || index >= DarkThemeColor.values.length) {
+      return DarkThemeColor.standard;
+    }
+    return DarkThemeColor.values[index];
+  }
 
   static bool get antiGoodsDyn =>
       _setting.get(SettingBoxKey.antiGoodsDyn, defaultValue: false);
 
   static bool get antiGoodsReply =>
       _setting.get(SettingBoxKey.antiGoodsReply, defaultValue: false);
+
+  static bool get blockAtOnlyReply =>
+      _setting.get(SettingBoxKey.blockAtOnlyReply, defaultValue: false);
+
+  static int? get blockReplyAtCount =>
+      _setting.get(SettingBoxKey.blockReplyAtCount);
 
   static bool get expandDynLivePanel =>
       _setting.get(SettingBoxKey.expandDynLivePanel, defaultValue: false);
@@ -960,6 +974,15 @@ abstract final class Pref {
     SettingBoxKey.fullScreenSCWidth,
     defaultValue: kFullScreenSCWidth,
   );
+
+  static bool get enableFullScreenSC =>
+      _setting.get(SettingBoxKey.enableFullScreenSC, defaultValue: true);
+
+  static double get fullScreenSCOpacity =>
+      _setting.get(SettingBoxKey.fullScreenSCOpacity, defaultValue: 1.0);
+
+  static double get fullScreenSCScale =>
+      _setting.get(SettingBoxKey.fullScreenSCScale, defaultValue: 1.0);
 
   static bool get minimizeOnExit =>
       _setting.get(SettingBoxKey.minimizeOnExit, defaultValue: true);

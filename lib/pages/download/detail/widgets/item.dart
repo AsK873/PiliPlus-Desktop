@@ -53,6 +53,16 @@ class DetailItem extends StatelessWidget {
   final bool? checked;
   final ValueChanged<BiliDownloadEntryInfo>? onSelect;
 
+  Future<void> _onUpdate(Future<bool> Function() onUpdate) async {
+    Get.back();
+    final res = await onUpdate();
+    if (res) {
+      SmartDialog.showToast('更新成功');
+    } else {
+      SmartDialog.showToast('更新失败');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -93,6 +103,24 @@ class DetailItem extends StatelessWidget {
                   },
                   child: const Text('更新弹幕', style: TextStyle(fontSize: 14)),
                 ),
+                if (entry.isCompleted) ...[
+                  DialogOption(
+                    onPressed: () =>
+                        _onUpdate(() => downloadService.updatePlayInfo(entry)),
+                    child: const Text(
+                      '更新字幕、分段信息',
+                      style: TextStyle(fontSize: 14),
+                    ),
+                  ),
+                  DialogOption(
+                    onPressed: () =>
+                        _onUpdate(() => downloadService.updateVolume(entry)),
+                    child: const Text(
+                      '更新音量均衡',
+                      style: TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ],
               ],
             ),
           )

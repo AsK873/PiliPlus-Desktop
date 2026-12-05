@@ -19,6 +19,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/search/suggest.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 宿主（桌面端「我的」页快捷入口内嵌预览的**一级标题行搜索框**）向
@@ -220,7 +221,10 @@ class _DesktopSearchBoxState extends State<DesktopSearchBox> {
       height: widget.height,
       child: Material(
         borderRadius: radius,
-        color: colorScheme.onSecondaryContainer.withValues(alpha: 0.05),
+        color: (ThemeUtils.useNeutralDesktopChrome(colorScheme.brightness)
+                ? colorScheme.onSurface
+                : colorScheme.onSecondaryContainer)
+            .withValues(alpha: 0.05),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _onActivate,
@@ -230,7 +234,11 @@ class _DesktopSearchBoxState extends State<DesktopSearchBox> {
               Icon(
                 Icons.search_outlined,
                 size: widget.iconSize,
-                color: colorScheme.onSecondaryContainer,
+                color: ThemeUtils.useNeutralDesktopChrome(
+                  colorScheme.brightness,
+                )
+                    ? colorScheme.onSurfaceVariant
+                    : colorScheme.onSecondaryContainer,
               ),
               SizedBox(width: widget.gap),
               Expanded(
@@ -241,7 +249,11 @@ class _DesktopSearchBoxState extends State<DesktopSearchBox> {
                   onChanged: _onChanged,
                   onSubmitted: _submit,
                   textInputAction: TextInputAction.search,
-                  cursorColor: colorScheme.primary,
+                  cursorColor: ThemeUtils.useNeutralDesktopChrome(
+                    colorScheme.brightness,
+                  )
+                      ? colorScheme.onSurface
+                      : colorScheme.primary,
                   style: TextStyle(
                     fontSize: widget.fontSize,
                     color: colorScheme.onSurface,

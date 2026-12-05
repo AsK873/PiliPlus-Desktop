@@ -5,6 +5,7 @@ class SearchText extends StatelessWidget {
   final String text;
   final ValueChanged<String>? onTap;
   final ValueChanged<String>? onLongPress;
+  final ValueChanged<TapDownDetails>? onSecondaryTapDown;
   final double? fontSize;
   final Color? bgColor;
   final Color? textColor;
@@ -20,6 +21,7 @@ class SearchText extends StatelessWidget {
     required this.text,
     this.onTap,
     this.onLongPress,
+    this.onSecondaryTapDown,
     this.fontSize,
     this.bgColor,
     this.textColor,
@@ -41,6 +43,7 @@ class SearchText extends StatelessWidget {
       child: InkWell(
         onTap: () => onTap?.call(text),
         onLongPress: hasLongPress ? () => onLongPress!(text) : null,
+        onSecondaryTapDown: onSecondaryTapDown,
         onSecondaryTap: hasLongPress && !PlatformUtils.isMobile
             ? () => onLongPress!(text)
             : null,

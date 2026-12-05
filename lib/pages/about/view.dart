@@ -16,6 +16,7 @@ import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
+import 'package:PiliPlus/utils/app_version.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
@@ -41,8 +42,7 @@ class AboutPage extends StatefulWidget {
 }
 
 class _AboutPageState extends State<AboutPage> {
-  final currentVersion =
-      '${BuildConfig.versionName}+${BuildConfig.versionCode}';
+  String get currentVersion => AppVersion.current;
   RxString cacheSize = ''.obs;
 
   late int _pressCount = 0;
@@ -91,6 +91,15 @@ class _AboutPageState extends State<AboutPage> {
     final subTitleStyle = TextStyle(fontSize: 13, color: outline);
     final showAppBar = widget.showAppBar;
     final padding = MediaQuery.viewPaddingOf(context);
+    const commitHash = BuildConfig.commitHash;
+    final hasValidCommitHash = RegExp(
+      r'^[0-9a-fA-F]{40}$',
+    ).hasMatch(commitHash);
+    final buildTimeLine =
+        'Build Time: ${DateFormatUtils.format(BuildConfig.buildTime, format: DateFormatUtils.longFormatDs)}';
+    final buildInfo = hasValidCommitHash
+        ? '\n$buildTimeLine\nCommit Hash: $commitHash'
+        : '\n$buildTimeLine';
     return SimpleScaffold(
       appBar: showAppBar ? AppBar(title: const Text('关于')) : null,
       body: ListView(
@@ -153,19 +162,21 @@ class _AboutPageState extends State<AboutPage> {
           ),
           ListTile(
             title: Text(
-              '''
-Build Time: ${DateFormatUtils.format(BuildConfig.buildTime, format: DateFormatUtils.longFormatDs)}
-Commit Hash: ${BuildConfig.commitHash}''',
+              buildInfo,
               style: const TextStyle(fontSize: 14),
             ),
             leading: const Icon(Icons.info_outline),
-            onTap: () => PageUtils.launchURL(
-              '${Constants.sourceCodeUrl}/commit/${BuildConfig.commitHash}',
-            ),
-            onLongPress: () => Utils.copyText(BuildConfig.commitHash),
-            onSecondaryTap: PlatformUtils.isMobile
-                ? null
-                : () => Utils.copyText(BuildConfig.commitHash),
+            onTap: hasValidCommitHash
+                ? () => PageUtils.launchURL(
+                    '${Constants.sourceCodeUrl}/commit/$commitHash',
+                  )
+                : null,
+            onLongPress: hasValidCommitHash
+                ? () => Utils.copyText(commitHash)
+                : null,
+            onSecondaryTap: hasValidCommitHash && !PlatformUtils.isMobile
+                ? () => Utils.copyText(commitHash)
+                : null,
           ),
           Divider(
             thickness: 1,
@@ -267,6 +278,11 @@ Commit Hash: ${BuildConfig.commitHash}''',
               onExport: GStorage.exportAllSettings,
               onImport: GStorage.importAllJsonSettings,
             ),
+          ),
+          ListTile(
+            title: const Text('导入/导出所有数据'),
+            leading: const Icon(Icons.archive_outlined),
+            onTap: () => showDataImportExportDialog(context),
           ),
           ListTile(
             title: const Text('重置所有设置'),

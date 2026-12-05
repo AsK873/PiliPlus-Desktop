@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show tabBarScrollPhysics;
 import 'package:PiliPlus/common/widgets/selection_text.dart';
@@ -52,7 +53,7 @@ class _IntroDetailState extends State<PgcIntroPanel>
   @override
   Widget buildPage(ThemeData theme) {
     return Material(
-      color: theme.colorScheme.surface,
+      color: AppThemeColors.layerOf(theme.colorScheme),
       child: Column(
         children: [
           Row(

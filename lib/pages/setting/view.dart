@@ -80,6 +80,11 @@ class _SettingPageState extends State<SettingPage> {
       icon: Icon(Icons.extension_outlined),
     ),
     _SettingsModel(
+      type: SettingType.shieldSetting,
+      subtitle: '屏蔽 @ 评论',
+      icon: Icon(Icons.block_outlined),
+    ),
+    _SettingsModel(
       type: SettingType.webdavSetting,
       icon: Icon(MdiIcons.databaseCogOutline),
     ),
@@ -128,7 +133,8 @@ class _SettingPageState extends State<SettingPage> {
                           .videoSetting ||
                           .playSetting ||
                           .styleSetting ||
-                          .extraSetting => CommonSetting(
+                          .extraSetting ||
+                          .shieldSetting => CommonSetting(
                             settingType: _type,
                             showAppBar: false,
                           ),
@@ -166,7 +172,8 @@ class _SettingPageState extends State<SettingPage> {
           .videoSetting ||
           .playSetting ||
           .styleSetting ||
-          .extraSetting => CommonSetting(settingType: type),
+          .extraSetting ||
+          .shieldSetting => CommonSetting(settingType: type),
           .webdavSetting => const WebDavSettingPage(),
           .about => const AboutPage(),
         },

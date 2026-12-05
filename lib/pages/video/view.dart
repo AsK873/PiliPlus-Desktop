@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_tokens.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
@@ -121,6 +122,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   bool get isFullScreen =>
       videoDetailController.plPlayerController.isFullScreen.value;
+
 
   bool get _shouldShowSeasonPanel {
     if (videoDetailController.isFileSource ||
@@ -637,7 +639,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return Opacity(
       opacity: videoDetailController.scrollRatio.value,
       child: Container(
-        color: colorScheme.surface,
+        color: AppThemeColors.layerOf(colorScheme),
         alignment: .topCenter,
         child: SizedBox(
           height: kToolbarHeight,
@@ -1980,6 +1982,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                       ? ugcIntroController.onChangeEpisode
                       : pgcIntroController.onChangeEpisode,
                   showTitle: false,
+                  headerTitle: _currentSeasonTitle,
                   isSupportReverse: videoDetailController.isUgc,
                   onReverse: () => onReversePlay(isSeason: true),
                 ),
@@ -2032,6 +2035,47 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   /// 同时使「相关推荐」可视高度**恰好减少 192.8**（= 2 张卡片）。
   static const double _kSeasonPlaylistExtra = 260.8;
 
+  /// 当前视频所属合集标题。
+  ///
+  /// 只接受当前视频详情 `/ugc_season` 内的标题，并且必须在 sections 中
+  /// 找到当前 cid（或其分P cid）或 bvid；找不到则返回 null，调用方回退
+  /// 到原来的「选集」，绝不使用其它合集的标题。
+  String? get _currentSeasonTitle {
+    final videoDetail = ugcIntroController.videoDetail.value;
+    final season = videoDetail.ugcSeason;
+    final title = season?.title?.trim();
+    if (season == null || title == null || title.isEmpty) {
+      return null;
+    }
+    final sections = season.sections;
+    if (sections == null || sections.isEmpty) {
+      return null;
+    }
+
+    final currentCid = videoDetailController.cid.value;
+    final seasonCid = videoDetailController.seasonCid;
+    final currentBvid = videoDetailController.bvid;
+
+    for (final section in sections) {
+      final episodes = section.episodes;
+      if (episodes == null) continue;
+      for (final episode in episodes) {
+        final cidMatched =
+            currentCid != 0 &&
+            (episode.cid == currentCid ||
+                (seasonCid != null && episode.cid == seasonCid) ||
+                (episode.pages?.any((part) => part.cid == currentCid) ??
+                    false));
+        final bvidMatched =
+            currentBvid.isNotEmpty && episode.bvid == currentBvid;
+        if (cidMatched || bvidMatched) {
+          return title;
+        }
+      }
+    }
+    return null;
+  }
+
   /// 桌面右栏「播放列表」独立区域（分P / 合集通用）：
   ///
   /// - **固定高度**（取「可视高度的 38%」与 [_kSeasonPlaylistMaxHeight] 的较小值，
@@ -2053,9 +2097,21 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       return null;
     }
     final bool isSeason = videoDetail.ugcSeason != null;
-    if (!isSeason && (videoDetail.pages?.length ?? 0) <= 1) {
+    final bool hasParts = (videoDetail.pages?.length ?? 0) > 1;
+    if (!isSeason && !hasParts) {
       return null;
     }
+    final String? seasonTitle = _currentSeasonTitle;
+    // 合集 + 分P 的嵌套展示仍保留；不再做合集外层折叠。
+    final bool enableNestedPages =
+        isSeason && hasParts && seasonTitle != null;
+    // 面板 key 只由上下文/列表结构决定，不包含当前分P cid：
+    // 同一视频切换分P时保留面板状态；换视频/合集或列表结构变化时重建控制器。
+    final String playlistPanelKey = isSeason
+        ? 'season:${videoDetail.ugcSeason!.id}:'
+              '${videoDetailController.bvid}:'
+              '${videoDetail.ugcSeason!.sections!.length}'
+        : 'part:${videoDetailController.bvid}:${videoDetail.pages!.length}';
     // 固定高度：不无限撑开右栏。基础高度沿用原算式（视高 38%，夹在 160~上限）；
     // 仅当右栏滚动视口足够高、增高后仍能完整显示至少一张推荐卡片时，
     // 才叠加固定增量（见 [_kSeasonPlaylistMinViewport] / [_kSeasonPlaylistExtra]）。
@@ -2065,13 +2121,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       160,
       _kSeasonPlaylistMaxHeight,
     );
-    final double height =
+    final double fullHeight =
         clientHeight - _kRightPanelTabBarHeight >= _kSeasonPlaylistMinViewport
         ? base + _kSeasonPlaylistExtra
         : base;
     return KeepAliveWrapper(
       child: SizedBox(
-        height: height,
+        height: fullHeight,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(DesktopTokens.radius),
           child: ScrollbarTheme(
@@ -2079,6 +2135,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               thumbVisibility: WidgetStatePropertyAll(false),
             ),
             child: EpisodePanel(
+              key: ValueKey(playlistPanelKey),
               heroTag: heroTag,
               enableSlide: false,
               ugcIntroController: videoDetailController.isUgc
@@ -2111,6 +2168,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   : pgcIntroController.onChangeEpisode,
               // 列表内已是右栏上下文：不显示头部标题（避免与右栏其它标题重复）
               showTitle: false,
+              showPlaylistBackground: true,
+              headerTitle: seasonTitle,
+              enableNestedPages: enableNestedPages,
               // 内嵌小视口：底部留白收紧（弹层口径的 +100 在这里会占掉大半可视高度）
               bottomPadding: DesktopTokens.sidePanelSp(8),
               isSupportReverse: videoDetailController.isUgc,

@@ -105,6 +105,7 @@ Widget content(
         if (pics != null && pics.isNotEmpty)
           ImageGridView(
             fullScreen: true,
+            useDesktopPreview: true,
             picArr: pics
                 .map(
                   (item) => ImageModel(

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/custom_tooltip.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
@@ -22,7 +23,9 @@ Widget emoteTooltipBuilder({
 }) {
   if (enable ?? enableEmoteTooltip) {
     return CustomTooltip(
-      color: colorScheme.isDark
+      color: PlatformUtils.isDesktop
+          ? AppThemeColors.layerOf(colorScheme)
+          : colorScheme.isDark
           ? colorScheme.surfaceContainerHigh
           : colorScheme.surface,
       shadow: Colors.black,

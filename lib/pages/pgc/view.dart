@@ -21,6 +21,7 @@ import 'package:PiliPlus/pages/pgc_index/controller.dart';
 import 'package:PiliPlus/pages/pgc_index/view.dart';
 import 'package:PiliPlus/pages/pgc_index/widgets/pgc_card_v_pgc_index.dart';
 import 'package:PiliPlus/utils/grid.dart';
+import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -120,14 +121,22 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
                                 vertical: 10,
                               ),
                               indicator: BoxDecoration(
-                                color: theme.colorScheme.secondaryContainer,
+                                color: ThemeUtils.useNeutralDesktopChrome(
+                                  theme.colorScheme.brightness,
+                                )
+                                    ? theme.colorScheme.surfaceContainerHighest
+                                    : theme.colorScheme.secondaryContainer,
                                 borderRadius: const BorderRadius.all(
                                   Radius.circular(20),
                                 ),
                               ),
                               indicatorSize: TabBarIndicatorSize.tab,
                               labelColor:
-                                  theme.colorScheme.onSecondaryContainer,
+                                  ThemeUtils.useNeutralDesktopChrome(
+                                    theme.colorScheme.brightness,
+                                  )
+                                  ? theme.colorScheme.onSurface
+                                  : theme.colorScheme.onSecondaryContainer,
                               labelStyle:
                                   TabBarTheme.of(
                                     context,

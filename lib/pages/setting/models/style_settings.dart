@@ -311,7 +311,10 @@ List<SettingsModel> get styleSettings => [
       leading: const Icon(Icons.dark_mode_outlined),
       title: '深色模式颜色',
       value: () => Pref.darkThemeColor,
-      items: DarkThemeColor.values,
+      items: const [
+        DarkThemeColor.standard,
+        DarkThemeColor.black,
+      ],
       onSelected: _setDarkThemeColor,
     ),
   NormalModel(

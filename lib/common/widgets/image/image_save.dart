@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
@@ -32,7 +33,7 @@ void imageSaveDialog({
             margin: const .symmetric(horizontal: Style.safeSpace),
             decoration: _ImageDecoration(
               imageHeight: height,
-              color: colorScheme.surface,
+              color: AppThemeColors.layerOf(colorScheme),
               borderRadius: const .all(Style.imgRadius),
             ),
             child: Column(

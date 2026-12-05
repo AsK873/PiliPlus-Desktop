@@ -24,6 +24,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_builder.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/comment_image_preview.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/gallery_viewer.dart';
+import 'package:PiliPlus/common/widgets/image_viewer/desktop_image_preview.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
 import 'package:PiliPlus/utils/extension/context_ext.dart';
@@ -72,11 +73,15 @@ class ImageGridView extends StatelessWidget {
     this.onViewImage,
     this.fullScreen = false,
     this.commentPreview = false,
+    this.useDesktopPreview = false,
   });
 
   final List<ImageModel> picArr;
   final VoidCallback? onViewImage;
   final bool fullScreen;
+
+  /// 桌面静态图片使用统一预览核心；默认 false 保持旧行为。
+  final bool useDesktopPreview;
 
   /// 评论区专用预览：点击缩略图后在**当前页面**叠加一层临时预览层
   /// （10% 灰遮罩 + 约 50% 可视面积的等比图片），而不是推入全屏
@@ -92,6 +97,40 @@ class ImageGridView extends StatelessWidget {
     if (commentPreview) {
       onViewImage?.call();
       showCommentImagePreview(context, picArr: picArr, initialIndex: index);
+      return;
+    }
+    if (useDesktopPreview &&
+        PlatformUtils.isDesktop &&
+        picArr.every((item) => !item.isLivePhoto)) {
+      onViewImage?.call();
+      final quality = Pref.previewQ;
+      final tags = picArr
+          .map<String?>(
+            (item) => item.isLongPic ? null : '${item.url}$hashCode',
+          )
+          .toList();
+      final nonNullTags = tags.whereType<String>().toList();
+      showDesktopImagePreview(
+        context,
+        images: picArr
+            .map(
+              (item) => DesktopPreviewImage(
+                url: item.url,
+                displayUrl: ImageUtils.thumbnailUrl(item.url, quality),
+                width: item.width.toInt(),
+                height: item.height.toInt(),
+              ),
+            )
+            .toList(),
+        initialIndex: index,
+        options: DesktopPreviewOptions(
+          host: DesktopPreviewHost.heroRoute,
+          heroTags: nonNullTags.toSet().length == nonNullTags.length
+              ? tags
+              : null,
+          displayQuality: 100,
+        ),
+      );
       return;
     }
     final imgList = picArr.map(

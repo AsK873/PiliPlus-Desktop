@@ -86,7 +86,8 @@ class PlPlayerController
 
   final RxInt position = RxInt(0);
   final RxInt seekPosition = RxInt(0);
-  int get progress => isSeeking.value ? seekPosition.value : position.value;
+  int get progress =>
+      isSeeking.value && hoverDx == null ? seekPosition.value : position.value;
 
   int get positionInMilliseconds =>
       videoPlayerController?.state.position.inMilliseconds ?? 0;
@@ -212,24 +213,20 @@ class PlPlayerController
     return windowManager.setAlwaysOnTop(value);
   }
 
-  /// 进入 PiP 时记录的视频宽高比（供比例锁恢复约束使用）。
+  /// 进入 PiP 时记录的视频宽高比（PiP 期间恒按此比例约束窗口）。
   double _pipAspectRatio = 16 / 9;
 
-  /// PiP 是否锁定视频宽高比：默认开启（保持既有等比缩放行为）。
-  ///
-  /// 关闭后调用 `windowManager.setAspectRatio(0)` 解除比例约束；重新开启后
-  /// 恢复当前视频的宽高比约束。注意原生只在用户**下一次拖拽**
-  /// （`WM_SIZING`）时应用比例，不会立即改变当前窗口尺寸。
-  late final RxBool pipLockAspectRatio = Pref.pipLockAspectRatio.obs;
+  /// PiP 窗口短边基准（入场尺寸与最小尺寸共用）。
+  static const double _kPipShortSide = 280.0;
 
-  Future<void> setPipLockAspectRatio(bool value) {
-    pipLockAspectRatio.value = value;
-    // 沿用既有约定：临时播放器配置开启时不落盘。
-    if (!tempPlayerConf) {
-      setting.put(SettingBoxKey.pipLockAspectRatio, value);
-    }
-    return windowManager.setAspectRatio(value ? _pipAspectRatio : 0);
-  }
+  /// 按视频比例计算 PiP 尺寸（与入场尺寸同一短边基准）。
+  static Size _pipSizeFor(double ratio) => ratio >= 1
+      ? Size(_kPipShortSide * ratio, _kPipShortSide)
+      : Size(_kPipShortSide, _kPipShortSide / ratio);
+
+  // 说明：PiP 期间窗口比例恒定跟随视频比例（原生 WM_SIZING 实时约束、
+  // 主导维度按拖动方向选择），不再提供"自由缩放"。
+  // 设置键 `pipLockAspectRatio` 保留但不再生效，PiP 中无法解除比例约束。
 
   // ---- PiP：控制栏守卫（按下 / 菜单展开期间不自动隐藏）----
   //
@@ -272,6 +269,22 @@ class PlPlayerController
   }
 
   // ---- PiP：窗口边界保护（多显示器可见工作区）----
+
+  /// PiP：视频流尺寸就绪/变化时刷新比例。
+  ///
+  /// 进入 PiP 时若流尺寸仍为 0，会退回兜底比例（16/9）；这里在真实尺寸到达后
+  /// 修正窗口比例约束与**最小尺寸**（两者必须同比例，否则低端会被最小尺寸夹成
+  /// 非等比）。只更新约束，不主动改变当前窗口尺寸（避免跳窗）。
+  void _updatePipAspectRatio(int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    final ratio = width / height;
+    if ((ratio - _pipAspectRatio).abs() < 0.001) return;
+    _pipAspectRatio = ratio;
+    if (!isDesktopPip) return;
+    windowManager
+      ..setAspectRatio(ratio)
+      ..setMinimumSize(_pipSizeFor(ratio));
+  }
 
   bool _pipClamping = false;
 
@@ -376,8 +389,6 @@ class PlPlayerController
       windowManager.setTitleBarStyle(TitleBarStyle.hidden);
     }
 
-    const shortSide = 280.0;
-    final Size size;
     final state = videoPlayerController!.state;
     int width = state.width;
     int height = state.height;
@@ -387,13 +398,8 @@ class PlPlayerController
     if (height == 0) {
       height = this.height ?? 9;
     }
-    if (height > width) {
-      size = Size(shortSide, shortSide * height / width);
-    } else {
-      size = Size(shortSide * width / height, shortSide);
-    }
-
     _pipAspectRatio = width / height;
+    final size = _pipSizeFor(_pipAspectRatio);
 
     // 最小尺寸＝入场尺寸：不再使用固定 160 短边下限，
     // 进入 PiP 后只可放大、不可缩小（退出 PiP 仍恢复主窗最小尺寸）。
@@ -401,8 +407,9 @@ class PlPlayerController
     setAlwaysOnTop(true);
     windowManager
       ..setSize(size)
-      // 比例锁默认开启（保持既有等比缩放）；关闭时下发 0 解除比例约束。
-      ..setAspectRatio(pipLockAspectRatio.value ? _pipAspectRatio : 0);
+      // PiP 期间窗口比例恒定跟随视频比例（原生 WM_SIZING 实时约束），
+      // 不再提供"自由缩放"。
+      ..setAspectRatio(_pipAspectRatio);
 
     // 入场即校正到可见工作区（主窗口靠边/多显示器场景）
     await _clampPipToVisibleArea();
@@ -1126,6 +1133,8 @@ class PlPlayerController
           _updatePlaybackState();
         }
       }),
+      /// size（PiP：流尺寸就绪后修正比例，锁定态下同步窗口比例约束）
+      stream.size.listen((size) => _updatePipAspectRatio(size.$1, size.$2)),
       if (kDebugMode)
         stream.log.listen(((PlayerLog log) {
           if (log.level == 'error' || log.level == 'fatal') {
@@ -1436,6 +1445,7 @@ class PlPlayerController
     _timer = Timer(showControlDuration, () {
       if (!isSeeking.value &&
           !tripling &&
+          hoverDx == null &&
           !_volumePanelShowing &&
           !controlsPinned) {
         controls = false;
@@ -1450,9 +1460,7 @@ class PlPlayerController
   }
 
   void onSeekEnd() {
-    if (showSeekPreview) {
-      showPreview.value = false;
-    }
+    hidePreviewIfNeeded();
     hasToasted = false;
     isSeeking.value = false;
     hideTaskControls();
@@ -1926,8 +1934,11 @@ class PlPlayerController
     }
   }
 
+  int videoShotPage = 1;
+
   late final Map<String, ui.Image?> previewCache = {};
   LoadingState<VideoShotData>? videoShot;
+  double? hoverDx;
   late final RxBool showPreview = false.obs;
   late final showSeekPreview = Pref.showSeekPreview;
   late final previewIndex = RxnInt();
@@ -1940,15 +1951,31 @@ class PlPlayerController
     }
     if (videoShot case Success(:final response)) {
       showPreview.value = true;
-      previewIndex.value = max(
+      final index = max(
         0,
         (response.index.where((item) => item <= seconds).length - 2),
       );
+      if (previewIndex.value != index) {
+        previewIndex.value = index;
+      } else if (hoverDx != null) {
+        previewIndex.refresh();
+      }
     }
   }
 
-  void _clearPreview() {
+  void hidePreviewIfNeeded() {
+    if (showSeekPreview) {
+      hidePreview();
+    }
+  }
+
+  void hidePreview() {
+    hoverDx = null;
     showPreview.value = false;
+  }
+
+  void _clearPreview() {
+    hidePreview();
     previewIndex.value = null;
     videoShot = null;
     for (final i in previewCache.values) {
@@ -1958,7 +1985,11 @@ class PlPlayerController
   }
 
   Future<void> getVideoShot() async {
-    videoShot = await VideoHttp.videoshot(bvid: bvid, cid: cid!);
+    videoShot = await VideoHttp.videoshot(
+      bvid: bvid,
+      cid: cid!,
+      index: videoShotPage,
+    );
   }
 
   Future<void> takeScreenshot() async {

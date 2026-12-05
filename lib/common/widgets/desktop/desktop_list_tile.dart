@@ -8,6 +8,9 @@
 // 纯桌面组件：不做 PlatformUtils 平台判断，也不自动降级。
 // =============================================================
 import 'package:PiliPlus/common/widgets/desktop/desktop_tokens.dart';
+import 'package:PiliPlus/models/common/theme/dark_theme_color.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DesktopListTile extends StatefulWidget {
@@ -66,18 +69,27 @@ class _DesktopListTileState extends State<DesktopListTile> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final selected = widget.selected;
+    final neutralSelection = PlatformUtils.isDesktop &&
+        !Pref.isPureBlackTheme &&
+        (colorScheme.brightness == Brightness.light ||
+            Pref.darkThemeColor == DarkThemeColor.standard);
     final radius = BorderRadius.circular(DesktopTokens.radius);
     final titleColor = DesktopTokens.titleColor(
       colorScheme,
       selected: selected,
+      neutral: neutralSelection,
     );
     final subtitleColor = DesktopTokens.subtitleColor(
       colorScheme,
       selected: selected,
+      neutral: neutralSelection,
     );
 
     final background = selected
-        ? DesktopTokens.selectedSurface(colorScheme)
+        ? DesktopTokens.selectedSurface(
+            colorScheme,
+            neutral: neutralSelection,
+          )
         : _hover && widget.onTap != null
         ? DesktopTokens.hoverSurface(colorScheme)
         : Colors.transparent;

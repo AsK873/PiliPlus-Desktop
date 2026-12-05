@@ -23,6 +23,7 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/common/widgets/image_viewer/desktop_image_preview.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart'
     hide CacheManager;
@@ -113,23 +114,43 @@ abstract class CommonRichTextPubPageState<T extends CommonRichTextPubPage>
       clipBehavior: Clip.none,
       children: [
         GestureDetector(
-          onTap: () => PageUtils.imageView(
-            imgList: imageList
-                .map(
-                  (img) => switch (img) {
-                    FilePicModel e => SourceModel(
-                      url: e.path,
-                      sourceType: .fileImage,
-                    ),
-                    OpusPicModel e => SourceModel(
-                      url: e.url!,
-                      sourceType: .networkImage,
-                    ),
-                  },
-                )
-                .toList(),
-            initialPage: index,
-          ),
+          onTap: () {
+            if (PlatformUtils.isDesktop &&
+                imageList.every((img) => img is OpusPicModel)) {
+              showDesktopImagePreview(
+                context,
+                images: imageList
+                    .whereType<OpusPicModel>()
+                    .map(
+                      (e) => DesktopPreviewImage(
+                        url: e.url!,
+                        width: e.width,
+                        height: e.height,
+                      ),
+                    )
+                    .toList(),
+                initialIndex: index,
+              );
+              return;
+            }
+            PageUtils.imageView(
+              imgList: imageList
+                  .map(
+                    (img) => switch (img) {
+                      FilePicModel e => SourceModel(
+                        url: e.path,
+                        sourceType: .fileImage,
+                      ),
+                      OpusPicModel e => SourceModel(
+                        url: e.url!,
+                        sourceType: .networkImage,
+                      ),
+                    },
+                  )
+                  .toList(),
+              initialPage: index,
+            );
+          },
           // 桌面端长按 = 无动作（移除图片仍由下方右键 onSecondaryTap 提供）
           onLongPress: PlatformUtils.isMobile
               ? () {

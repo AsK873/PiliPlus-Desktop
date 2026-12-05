@@ -1,10 +1,13 @@
 import 'package:PiliPlus/models/common/video/video_type.dart';
+import 'package:PiliPlus/models/video/play/url.dart' show Volume;
 import 'package:PiliPlus/pages/common/multi_select/base.dart'
     show MultiSelectData;
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/models_new/video/video_play_info/subtitle.dart';
+import 'package:PiliPlus/models_new/video/video_play_info/view_point.dart';
 import 'package:get/route_manager.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +22,9 @@ class BiliDownloadEntryInfo with MultiSelectData {
   final String cover;
   int? videoQuality;
   int preferedVideoQuality;
+
+  /// 缓存时选择的音质，null 表示跟随设置中的默认音质
+  int? preferedAudioQuality;
   String qualityPithyDescription;
   final int guessedTotalBytes;
   int totalTimeMilli;
@@ -36,6 +42,9 @@ class BiliDownloadEntryInfo with MultiSelectData {
   final String? seasonId;
   final SourceInfo? source;
   EpInfo? ep;
+  List<Subtitle>? subtitles;
+  List<ViewPoint>? viewPoints;
+  Volume? volume;
 
   late String pageDirPath;
   late String entryDirPath;
@@ -134,6 +143,7 @@ class BiliDownloadEntryInfo with MultiSelectData {
     required this.cover,
     this.videoQuality,
     required this.preferedVideoQuality,
+    this.preferedAudioQuality,
     this.qualityPithyDescription = '',
     required this.guessedTotalBytes,
     required this.totalTimeMilli,
@@ -151,10 +161,15 @@ class BiliDownloadEntryInfo with MultiSelectData {
     this.seasonId,
     this.source,
     this.ep,
+    this.subtitles,
+    this.viewPoints,
+    this.volume,
   });
 
-  factory BiliDownloadEntryInfo.fromJson(Map<String, dynamic> json) =>
-      BiliDownloadEntryInfo(
+  factory BiliDownloadEntryInfo.fromJson(
+    Map<String, dynamic> json,
+    String entryDirPath,
+  ) => BiliDownloadEntryInfo(
         mediaType: json['media_type'] as int,
         hasDashAudio: json['has_dash_audio'] as bool,
         isCompleted: json['is_completed'] as bool,
@@ -165,6 +180,7 @@ class BiliDownloadEntryInfo with MultiSelectData {
         cover: json['cover'] as String,
         videoQuality: json['video_quality'] as int?,
         preferedVideoQuality: json['prefered_video_quality'] as int,
+        preferedAudioQuality: json['prefered_audio_quality'] as int?,
         qualityPithyDescription: json['quality_pithy_description'] as String,
         guessedTotalBytes: json['guessed_total_bytes'] as int,
         totalTimeMilli: json['total_time_milli'] as int,
@@ -182,13 +198,18 @@ class BiliDownloadEntryInfo with MultiSelectData {
         pageData: json['page_data'] != null
             ? PageInfo.fromJson(json['page_data'] as Map<String, dynamic>)
             : null,
-        seasonId: json['season_id'] as String?,
+        seasonId: json['season_id'] is int
+            ? json['season_id'].toString()
+            : json['season_id'] as String?,
         source: json['source'] != null
             ? SourceInfo.fromJson(json['source'] as Map<String, dynamic>)
             : null,
         ep: json['ep'] != null
             ? EpInfo.fromJson(json['ep'] as Map<String, dynamic>)
             : null,
+        subtitles: LocalSubtitle.fromCache(json['subtitles'], entryDirPath),
+        viewPoints: ViewPoint.fromCache(json['view_points']),
+        volume: Volume.fromCache(json['volume']),
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -202,6 +223,7 @@ class BiliDownloadEntryInfo with MultiSelectData {
     'cover': cover,
     'video_quality': ?videoQuality,
     'prefered_video_quality': preferedVideoQuality,
+    'prefered_audio_quality': ?preferedAudioQuality,
     'quality_pithy_description': qualityPithyDescription,
     'guessed_total_bytes': guessedTotalBytes,
     'total_time_milli': totalTimeMilli,
@@ -219,6 +241,9 @@ class BiliDownloadEntryInfo with MultiSelectData {
     'season_id': ?seasonId,
     'source': ?source?.toJson(),
     'ep': ?ep?.toJson(),
+    'subtitles': ?subtitles?.map((e) => e.toJson()).toList(),
+    'view_points': ?viewPoints?.map((e) => e.toJson()).toList(),
+    'volume': ?volume?.toJson(),
   };
 
   @override

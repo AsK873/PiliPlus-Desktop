@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_search_panel.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_shortcuts.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_side_bar.dart';
@@ -686,12 +687,19 @@ class _MainAppState extends PopScopeState<MainApp>
     return true;
   }
 
+  Color? get _sidebarColor => PlatformUtils.isDesktop
+      ? (_colorScheme.brightness == Brightness.dark
+            ? Pref.darkThemeColor.sidebar
+            : AppThemeColors.lightSidebar)
+      : null;
+
   Widget _sideBar() {
     // M2 桌面导航（与构建树同一套：桌面端走图标+文字扩展侧栏）
     if (PlatformUtils.isDesktop) {
       return DesktopSideBar(
         mainController: _mainController,
         colorScheme: _colorScheme,
+        sidebarColor: _sidebarColor,
         onSelect: (value) {
           // 切回主 Tab（首页/动态/我的）时先收起桌面内容页
           _mainController
@@ -805,13 +813,8 @@ class _MainAppState extends PopScopeState<MainApp>
     } else {
       sideBar = DecoratedBox(
         decoration: BoxDecoration(
-          // 桌面深色模式：侧栏用「深色模式颜色」里的侧栏配色
-          // （浅色模式 / 非桌面端为 null → 沿用主题底色，行为不变）
-          color:
-              PlatformUtils.isDesktop &&
-                  _colorScheme.brightness == Brightness.dark
-              ? Pref.darkThemeColor.sidebar
-              : null,
+          // 桌面端侧栏：浅色使用独立 #EBEBEB，深色沿用「深色模式颜色」的侧栏配色。
+          color: _sidebarColor,
           border: Border(
             right: BorderSide(
               color: _colorScheme.outline.withValues(alpha: 0.06),

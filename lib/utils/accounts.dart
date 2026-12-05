@@ -46,6 +46,18 @@ abstract final class Accounts {
     );
   }
 
+  static Future<void> importJsonAccount(Map<String, dynamic> json) async {
+    final res = json.map(
+      (key, value) => MapEntry(key, LoginAccount.fromJson(value)),
+    );
+    await Accounts.account.putAll(res);
+    await Accounts.refresh();
+    MineController.anonymity.value = !Accounts.heartbeat.isLogin;
+    if (Accounts.main.isLogin) {
+      await LoginUtils.onLoginMain();
+    }
+  }
+
   static Future<void> clear() async {
     await account.clear();
     for (int i = 0; i < AccountType.values.length; i++) {

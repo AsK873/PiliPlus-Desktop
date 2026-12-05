@@ -1,7 +1,9 @@
+import 'package:PiliPlus/common/widgets/desktop/desktop_tokens.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,6 +28,8 @@ class FavFolderListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = ColorScheme.of(context);
+    final isDesktop = PlatformUtils.isDesktop;
     return ListView.builder(
       controller: scrollController,
       padding: EdgeInsets.zero,
@@ -52,9 +56,23 @@ class FavFolderListView extends StatelessWidget {
                     ? const Icon(Icons.folder_outlined)
                     : const Icon(Icons.lock_outline),
                 minLeadingWidth: 0,
-                title: Text(item.title),
+                title: Text(
+                  item.title,
+                  style: isDesktop
+                      ? TextStyle(
+                          fontSize: DesktopTokens.fontRowTitle,
+                          color: DesktopTokens.titleColor(colorScheme),
+                        )
+                      : null,
+                ),
                 subtitle: Text(
                   '${item.mediaCount}个内容 . ${BiliUtils.isPublicFavText(item.attr)}',
+                  style: isDesktop
+                      ? TextStyle(
+                          fontSize: DesktopTokens.fontSecondary,
+                          color: DesktopTokens.subtitleColor(colorScheme),
+                        )
+                      : null,
                 ),
                 trailing: Transform.scale(
                   scale: 0.9,
@@ -96,7 +114,9 @@ class FavPanelActions extends StatelessWidget {
             onPressed: Get.back,
             style: FilledButton.styleFrom(
               visualDensity: .compact,
-              foregroundColor: theme.outline,
+              foregroundColor: PlatformUtils.isDesktop
+                  ? DesktopTokens.subtitleColor(theme)
+                  : theme.outline,
               backgroundColor: theme.onInverseSurface,
             ),
             child: const Text('取消'),

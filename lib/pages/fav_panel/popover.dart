@@ -7,6 +7,7 @@ import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/fav_panel/widgets.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -239,7 +240,15 @@ class _FavPopoverState extends State<FavPopover> with WidgetsBindingObserver {
               ),
               TextButton.icon(
                 onPressed: _onCreateFav,
-                icon: Icon(Icons.add, size: DesktopTokens.iconSize, color: colorScheme.primary),
+                icon: Icon(
+                  Icons.add,
+                  size: DesktopTokens.iconSize,
+                  color: ThemeUtils.useNeutralDesktopChrome(
+                    colorScheme.brightness,
+                  )
+                      ? colorScheme.onSurfaceVariant
+                      : colorScheme.primary,
+                ),
                 label: const Text(
                   '新建',
                   style: TextStyle(fontSize: DesktopTokens.fontSecondary),
@@ -247,7 +256,11 @@ class _FavPopoverState extends State<FavPopover> with WidgetsBindingObserver {
                 style: TextButton.styleFrom(
                   visualDensity: .compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  foregroundColor: colorScheme.primary,
+                  foregroundColor: ThemeUtils.useNeutralDesktopChrome(
+                    colorScheme.brightness,
+                  )
+                      ? colorScheme.onSurfaceVariant
+                      : colorScheme.primary,
                 ),
               ),
             ],

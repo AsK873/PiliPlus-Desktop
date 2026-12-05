@@ -146,6 +146,7 @@ devtools_options.yaml
 .fvm/
 
 pili_release.json
+pili_release.local.json
 
 dist
 

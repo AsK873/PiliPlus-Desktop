@@ -20,6 +20,7 @@ import 'package:PiliPlus/pages/search/controller.dart';
 import 'package:PiliPlus/utils/em.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -176,13 +177,21 @@ class DesktopSearchPanel extends StatelessWidget {
                         icon: Icon(
                           Icons.clear_all_outlined,
                           size: DesktopTokens.iconSize,
-                          color: colorScheme.secondary,
+                          color: ThemeUtils.useNeutralDesktopChrome(
+                            colorScheme.brightness,
+                          )
+                              ? colorScheme.onSurfaceVariant
+                              : colorScheme.secondary,
                         ),
                         label: Text(
                           '清空历史记录',
                           style: TextStyle(
                             height: 1,
-                            color: colorScheme.secondary,
+                            color: ThemeUtils.useNeutralDesktopChrome(
+                              colorScheme.brightness,
+                            )
+                                ? colorScheme.onSurfaceVariant
+                                : colorScheme.secondary,
                           ),
                         ),
                       ),
@@ -283,7 +292,11 @@ class DesktopSearchPanel extends StatelessWidget {
                 style: e.isEm
                     ? TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
+                        color: ThemeUtils.useNeutralDesktopChrome(
+                          colorScheme.brightness,
+                        )
+                            ? colorScheme.onSurface
+                            : colorScheme.primary,
                       )
                     : null,
               ),
@@ -345,7 +358,11 @@ class _SearchHistoryItemState extends State<_SearchHistoryItem> {
             onTap: widget.onTap,
             // 悬停提亮已由外层承担，这里只保留按下态
             hoverColor: Colors.transparent,
-            highlightColor: colorScheme.primary.withValues(alpha: .14),
+            highlightColor: ThemeUtils.useNeutralDesktopChrome(
+              colorScheme.brightness,
+            )
+                ? colorScheme.onSurface.withValues(alpha: .08)
+                : colorScheme.primary.withValues(alpha: .14),
             splashFactory: NoSplash.splashFactory,
             child: Padding(
               padding: const EdgeInsets.symmetric(

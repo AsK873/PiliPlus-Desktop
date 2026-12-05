@@ -46,6 +46,7 @@ import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -280,8 +281,12 @@ class _MemberPageState extends State<MemberPage> {
                       unselectedLabelStyle: const TextStyle(
                         fontSize: DesktopTokens.fontRowTitle,
                       ),
-                      labelColor: theme.onSecondaryContainer,
-                      unselectedLabelColor: theme.outline,
+                      labelColor: ThemeUtils.useNeutralDesktopChrome(theme.brightness)
+                          ? theme.onSurface
+                          : theme.onSecondaryContainer,
+                      unselectedLabelColor: ThemeUtils.useNeutralDesktopChrome(theme.brightness)
+                          ? theme.onSurfaceVariant
+                          : theme.outline,
                     ),
                   ),
                 ),
@@ -461,8 +466,10 @@ class _MemberPageState extends State<MemberPage> {
                       style: FilledButton.styleFrom(
                         backgroundColor: e.isFollow
                             ? scheme.onInverseSurface
-                            : null,
-                        foregroundColor: e.isFollow ? scheme.outline : null,
+                            : scheme.secondaryContainer,
+                        foregroundColor: e.isFollow
+                            ? scheme.outline
+                            : scheme.onSecondaryContainer,
                         tapTargetSize: .shrinkWrap,
                         minimumSize: const Size(68, 40),
                         padding: const .symmetric(horizontal: 10),

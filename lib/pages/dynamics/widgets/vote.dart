@@ -16,6 +16,7 @@ import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/common/widgets/image_viewer/desktop_image_preview.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:get/get.dart';
@@ -310,12 +311,31 @@ class _VotePanelState extends State<VotePanel> {
   );
 
   Widget _buildPicOptions(int index, ColorScheme colorScheme) {
-    void onLongPress() => PageUtils.imageView(
-      initialPage: index,
-      imgList: _voteInfo.options
-          .map((e) => SourceModel(url: e.imgUrl!))
-          .toList(),
-    );
+    Future<void> onLongPress() async {
+      if (PlatformUtils.isDesktop) {
+        final images = await Future.wait(
+          _voteInfo.options.map(
+            (e) => resolveDesktopPreviewImageSize(
+              context,
+              DesktopPreviewImage(url: e.imgUrl!),
+            ),
+          ),
+        );
+        if (!context.mounted) return;
+        showDesktopImagePreview(
+          context,
+          images: images,
+          initialIndex: index,
+        );
+        return;
+      }
+      PageUtils.imageView(
+        initialPage: index,
+        imgList: _voteInfo.options
+            .map((e) => SourceModel(url: e.imgUrl!))
+            .toList(),
+      );
+    }
     return Card(
       shape: const RoundedRectangleBorder(borderRadius: .all(.circular(6))),
       child: Builder(

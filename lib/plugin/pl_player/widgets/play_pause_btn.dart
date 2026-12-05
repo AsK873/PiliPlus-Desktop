@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/player_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -60,7 +61,7 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
             semanticLabel: player.state.playing ? '暂停' : '播放',
             progress: controller,
             icon: AnimatedIcons.play_pause,
-            color: Colors.white,
+            color: PlayerColors.icon,
             size: 20,
           ),
         ),

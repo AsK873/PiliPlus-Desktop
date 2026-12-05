@@ -1,6 +1,7 @@
 // 定时关闭服务
 
 import 'dart:async' show Timer;
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'dart:io' show exit;
 
 import 'package:PiliPlus/models/common/enum_with_label.dart';
@@ -252,7 +253,7 @@ class ShutdownTimerService {
           padding: const .all(12),
           child: Material(
             clipBehavior: .hardEdge,
-            color: theme.colorScheme.surface,
+            color: AppThemeColors.layerOf(theme.colorScheme),
             borderRadius: const .all(.circular(12)),
             child: ListView(
               padding: const .symmetric(vertical: 14),

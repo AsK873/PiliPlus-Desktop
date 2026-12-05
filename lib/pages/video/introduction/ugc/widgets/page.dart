@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/models_new/video/video_detail/page.dart';
@@ -21,6 +20,8 @@ class PagesPanel extends StatefulWidget {
     required this.heroTag,
     this.showEpisodes,
     required this.ugcIntroController,
+    this.currentCid,
+    this.closeOnSelect = true,
     this.onDownload,
     this.cidSet,
   });
@@ -32,6 +33,14 @@ class PagesPanel extends StatefulWidget {
   final String heroTag;
   final Function? showEpisodes;
   final UgcIntroController ugcIntroController;
+
+  /// 非空时表示 [list] 是某个合集条目的真实分P列表，
+  /// 用于把当前播放分P高亮在正确的条目下；不会改用当前视频的 pages。
+  final int? currentCid;
+
+  /// 右下角无 showEpisodes 的嵌入场景选中分P后是否关闭当前页面。
+  /// 桌面右栏内嵌列表必须为 false，否则会误关视频页。
+  final bool closeOnSelect;
 
   final Set<int>? cidSet;
   final bool Function(Part part)? onDownload;
@@ -46,12 +55,32 @@ class _PagesPanelState extends State<PagesPanel> {
   late final VideoDetailController _videoDetailController;
   late final ScrollController _scrollController;
   StreamSubscription? _listener;
+  static final Map<String, double> _scrollMemory = <String, double>{};
+
+  String get _scrollMemoryKey {
+    final list = widget.list;
+    final listKey = list == null
+        ? 'current'
+        : list.isEmpty
+        ? 'empty'
+        : '${list.first.cid}:${list.length}';
+    return '${widget.heroTag}|${widget.bvid}|$listKey';
+  }
+
+  void _rememberScrollOffset() {
+    if (_scrollController.hasClients) {
+      _scrollMemory[_scrollMemoryKey] = _scrollController.offset;
+    }
+  }
 
   List<Part> get pages =>
       widget.list ?? widget.ugcIntroController.videoDetail.value.pages!;
 
-  void _updatePageIndex() {
-    pageIndex = max(0, pages.indexWhere((e) => e.cid == cid));
+  void _updatePageIndex({bool clampToFirst = true}) {
+    pageIndex = pages.indexWhere((e) => e.cid == cid);
+    if (clampToFirst && pageIndex < 0) {
+      pageIndex = 0;
+    }
   }
 
   @override
@@ -60,41 +89,42 @@ class _PagesPanelState extends State<PagesPanel> {
     _videoDetailController = Get.find<VideoDetailController>(
       tag: widget.heroTag,
     );
-    double offset = 0;
+    final remembered = _scrollMemory[_scrollMemoryKey];
+    double offset = remembered ?? 0;
     if (widget.list == null) {
       cid = widget.ugcIntroController.cid.value;
       _updatePageIndex();
-      offset = targetOffset;
       _listener = _videoDetailController.cid.listen((cid) {
+        if (cid == this.cid) return;
         this.cid = cid;
         _updatePageIndex();
         if (!mounted) return;
         setState(() {});
-        jumpToCurr();
+      });
+    } else if (widget.currentCid != null) {
+      cid = widget.currentCid!;
+      _updatePageIndex(clampToFirst: false);
+      _listener = _videoDetailController.cid.listen((cid) {
+        if (cid == this.cid) return;
+        this.cid = cid;
+        _updatePageIndex(clampToFirst: false);
+        if (!mounted) return;
+        setState(() {});
       });
     }
     _scrollController = ScrollController(initialScrollOffset: offset);
   }
 
-  double get targetOffset {
-    const double itemWidth = 150;
-    return max(0, pageIndex * itemWidth - itemWidth / 2);
-  }
-
-  void jumpToCurr() {
-    if (!_scrollController.hasClients || pages.isEmpty) {
-      return;
-    }
-    _scrollController.animateTo(
-      targetOffset,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
+  @override
+  void deactivate() {
+    _rememberScrollOffset();
+    super.deactivate();
   }
 
   @override
   void dispose() {
     _listener?.cancel();
+    _rememberScrollOffset();
     _scrollController.dispose();
     super.dispose();
   }
@@ -171,7 +201,7 @@ class _PagesPanelState extends State<PagesPanel> {
                         }
                         return;
                       }
-                      if (widget.showEpisodes == null) {
+                      if (widget.showEpisodes == null && widget.closeOnSelect) {
                         Get.back();
                       }
                       if (isCurrentIndex) return;

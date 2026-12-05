@@ -16,6 +16,7 @@ import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/services/service_locator.dart';
+import 'package:PiliPlus/utils/app_version.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/calc_window_position.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
@@ -24,6 +25,7 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/json_file_handler.dart';
 import 'package:PiliPlus/utils/max_screen_size.dart';
+import 'package:PiliPlus/utils/overlay_back_dispatcher.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
@@ -111,6 +113,7 @@ Size windowMinimumSize() => kWindowMinimumSize;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppVersion.load();
   MediaKit.ensureInitialized();
   await _initAppPath();
   try {
@@ -262,9 +265,14 @@ void main() async {
   }
 }
 
+void _handleBackRequest() {
+  if (OverlayBackDispatcher.handleBack()) return;
+  _onBack();
+}
+
 KeyEventResult _onKeyEvent(KeyEvent event) {
   if (event.logicalKey == .escape && event is KeyDownEvent) {
-    _onBack();
+    _handleBackRequest();
     return .handled;
   }
   return .ignored;
@@ -405,7 +413,7 @@ class MyApp extends StatelessWidget {
     );
     if (PlatformUtils.isDesktop) {
       return BackDetector(
-        onBack: _onBack,
+        onBack: _handleBackRequest,
         child: child,
       );
     }

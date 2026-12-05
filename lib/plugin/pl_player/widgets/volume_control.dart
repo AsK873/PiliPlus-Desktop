@@ -2,9 +2,9 @@ import 'dart:async' show Timer;
 
 import 'dart:math' as math;
 
-import 'package:PiliPlus/common/widgets/flutter/vertical_slider.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/player_colors.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox, BoxHitTestResult;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -125,7 +125,7 @@ class _VolumeControlState extends State<VolumeControl>
         overlayChildBuilder: (context, info) {
           final offset = MatrixUtils.transformPoint(
             info.childPaintTransform,
-            info.childSize.topCenter(const Offset(0, -6)),
+            info.childSize.centerRight(Offset.zero),
           );
           return _VolumePanel(
             offset: offset,
@@ -136,67 +136,78 @@ class _VolumeControlState extends State<VolumeControl>
               builder: (context, t, child) => Opacity(
                 opacity: t,
                 child: Transform.translate(
-                  offset: Offset(0, (1 - t) * 6),
+                  offset: Offset((1 - t) * -8, 0),
                   child: child,
                 ),
               ),
               child: TapRegion(
                 groupId: _volumeTapGroup,
                 onTapOutside: (_) => _closePanel(),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _closePanel,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(4, 7, 4, 3),
-                    decoration: const BoxDecoration(
-                      color: Color(0xE6202020),
-                      borderRadius: BorderRadius.all(Radius.circular(6)),
-                    ),
-                    child: SliderTheme(
-                      data: const SliderThemeData(
-                        trackHeight: 4,
-                        overlayColor: Colors.transparent,
-                        thumbShape: RoundSliderThumbShape(
-                          enabledThumbRadius: 6,
-                        ),
-                      ),
-                      child: Obx(
-                        () {
-                          final volume = ctr.volume.value;
-                          return Column(
-                            spacing: 2,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '${(volume * 100).round()}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
+                child: Container(
+                  width: 140,
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: const BoxDecoration(
+                    color: Color(0xE62B2B2B),
+                    borderRadius: BorderRadius.all(Radius.circular(10)),
+                  ),
+                  child: Obx(
+                    () {
+                      final volume = ctr.volume.value;
+                      final displayVolume = volume > 0
+                          ? volume
+                          : (_lastVolume > 0 ? _lastVolume : 1.0);
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: SliderTheme(
+                              data: SliderThemeData(
+                                trackHeight: 4,
+                                activeTrackColor: PlayerColors.progressPlayed,
+                                inactiveTrackColor: PlayerColors.progressBase,
+                                thumbColor: PlayerColors.thumb,
+                                overlayColor: PlayerColors.hover,
+                                thumbShape: const RoundSliderThumbShape(
+                                  enabledThumbRadius: 6,
+                                ),
+                                overlayShape: const RoundSliderOverlayShape(
+                                  overlayRadius: 12,
                                 ),
                               ),
-                              Expanded(
-                                child: VerticalSlider(
-                                  year2023: true,
-                                  min: 0.0,
-                                  max: ctr.maxVolume,
-                                  value: volume
-                                      .clamp(0.0, ctr.maxVolume)
-                                      .toDouble(),
-                                  showValueIndicator: .never,
-                                  activeColor: Colors.white,
-                                  inactiveColor: Colors.white38,
-                                  onChanged: (value) {
-                                    ctr
-                                      ..setVolume(value)
-                                      ..isMuted = value == 0;
-                                  },
-                                ),
+                              child: Slider(
+                                value: displayVolume
+                                    .clamp(0.0, ctr.maxVolume)
+                                    .toDouble(),
+                                min: 0.0,
+                                max: ctr.maxVolume,
+                                onChanged: (value) {
+                                  if (value == 0 && ctr.volume.value > 0) {
+                                    _lastVolume = ctr.volume.value;
+                                  } else if (value > 0) {
+                                    _lastVolume = value;
+                                  }
+                                  ctr
+                                    ..setVolume(value)
+                                    ..isMuted = value == 0;
+                                },
                               ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          SizedBox(
+                            width: 28,
+                            child: Text(
+                              '${(displayVolume / ctr.maxVolume * 100).round()}',
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(
+                                color: PlayerColors.secondaryText,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),
@@ -219,7 +230,7 @@ class _VolumeControlState extends State<VolumeControl>
                       ? Icons.volume_down
                       : Icons.volume_up,
                   size: 24,
-                  color: Colors.white,
+                  color: PlayerColors.icon,
                 ),
                 onTap: _togglePanel,
                 onSecondaryTap: _toggleMute,
@@ -272,17 +283,26 @@ class _RenderVolumePanel extends RenderProxyBox {
   void performLayout() {
     final childSize =
         (child!..layout(
-              const BoxConstraints(maxWidth: 30, maxHeight: 128),
+              const BoxConstraints.tightFor(width: 140, height: 48),
               parentUsesSize: true,
             ))
             .size;
     size = constraints.biggest;
     _offset = Offset(
-      math.min(
-        _inputOffset.dx - (childSize.width / 2),
-        size.width - childSize.width,
+      math.max(
+        0,
+        math.min(
+          _inputOffset.dx + 8,
+          size.width - childSize.width,
+        ),
       ),
-      math.min(_inputOffset.dy, size.height) - childSize.height,
+      math.max(
+        0,
+        math.min(
+          _inputOffset.dy - childSize.height / 2,
+          size.height - childSize.height,
+        ),
+      ),
     );
   }
 

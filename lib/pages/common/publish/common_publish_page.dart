@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'dart:io';
 import 'dart:math' show max;
 
@@ -228,7 +229,7 @@ abstract class CommonPublishPageState<T extends CommonPublishPage>
             break;
         }
       },
-      panelBgColor: panelBgColor ?? theme.colorScheme.surface,
+      panelBgColor: panelBgColor ?? AppThemeColors.layerOf(theme.colorScheme),
     );
   }
 

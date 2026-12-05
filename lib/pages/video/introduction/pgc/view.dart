@@ -208,8 +208,12 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
                 vertical: 10,
               ),
               visualDensity: VisualDensity.compact,
-              foregroundColor: isFollowed ? colorScheme.outline : null,
-              backgroundColor: isFollowed ? colorScheme.onInverseSurface : null,
+              foregroundColor: isFollowed
+                  ? colorScheme.outline
+                  : colorScheme.onSecondaryContainer,
+              backgroundColor: isFollowed
+                  ? colorScheme.onInverseSurface
+                  : colorScheme.secondaryContainer,
             ),
             onPressed: followStatus == -1
                 ? null

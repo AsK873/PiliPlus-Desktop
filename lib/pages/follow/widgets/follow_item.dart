@@ -42,8 +42,12 @@ class FollowItem extends StatelessWidget {
           visualDensity: .compact,
           tapTargetSize: .shrinkWrap,
           padding: const .symmetric(horizontal: 15),
-          foregroundColor: isFollow ? colorScheme.outline : null,
-          backgroundColor: isFollow ? colorScheme.onInverseSurface : null,
+          foregroundColor: isFollow
+              ? colorScheme.outline
+              : colorScheme.onSecondaryContainer,
+          backgroundColor: isFollow
+              ? colorScheme.onInverseSurface
+              : colorScheme.secondaryContainer,
         ),
         child: Text(
           '${isFollow ? '已' : ''}关注',

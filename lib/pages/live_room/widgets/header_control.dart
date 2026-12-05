@@ -154,21 +154,6 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
                 onTap: () => plPlayerController.setAlwaysOnTop(!isAlwaysOnTop),
               );
             }),
-          // 比例锁：仅 PiP 内提供，默认锁定（等比缩放）
-          if (PlatformUtils.isDesktop && plPlayerController.isDesktopPip)
-            Obx(() {
-              final lock = plPlayerController.pipLockAspectRatio.value;
-              return ComBtn(
-                height: btnHeight,
-                tooltip: lock ? '自由缩放' : '锁定比例',
-                icon: Icon(
-                  lock ? Icons.aspect_ratio : Icons.aspect_ratio_outlined,
-                  size: 18,
-                  color: Colors.white,
-                ),
-                onTap: () => plPlayerController.setPipLockAspectRatio(!lock),
-              );
-            }),
           if (isFullScreen || PlatformUtils.isDesktop)
             ComBtn(
               height: btnHeight,

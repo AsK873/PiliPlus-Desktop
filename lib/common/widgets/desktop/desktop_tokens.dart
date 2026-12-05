@@ -88,9 +88,14 @@ abstract final class DesktopTokens {
   static Color hoverSurface(ColorScheme cs) =>
       cs.surfaceContainerHighest.withValues(alpha: hoverAlpha);
 
-  /// 选中行底色
-  static Color selectedSurface(ColorScheme cs) =>
-      cs.secondaryContainer.withValues(alpha: selectedAlpha);
+  /// 选中行底色；[neutral] 为真时使用 onSurface 8% 中性叠加。
+  static Color selectedSurface(ColorScheme cs, {bool neutral = false}) =>
+      neutral
+      ? Color.alphaBlend(
+          cs.onSurface.withValues(alpha: 0.08),
+          cs.surfaceContainer,
+        )
+      : cs.secondaryContainer.withValues(alpha: selectedAlpha);
 
   /// 卡片/控件描边
   static Color border(ColorScheme cs) =>
@@ -101,12 +106,22 @@ abstract final class DesktopTokens {
       cs.outlineVariant.withValues(alpha: dividerAlpha);
 
   /// 主文字
-  static Color titleColor(ColorScheme cs, {bool selected = false}) =>
-      selected ? cs.onSecondaryContainer : cs.onSurface;
+  static Color titleColor(
+    ColorScheme cs, {
+    bool selected = false,
+    bool neutral = false,
+  }) => selected
+      ? (neutral ? cs.onSurface : cs.onSecondaryContainer)
+      : cs.onSurface;
 
   /// 次级文字（副标题、未选中图标）
-  static Color subtitleColor(ColorScheme cs, {bool selected = false}) =>
-      selected ? cs.onSecondaryContainer : cs.onSurfaceVariant;
+  static Color subtitleColor(
+    ColorScheme cs, {
+    bool selected = false,
+    bool neutral = false,
+  }) => selected
+      ? (neutral ? cs.onSurfaceVariant : cs.onSecondaryContainer)
+      : cs.onSurfaceVariant;
 
   // ===== 桌面右栏「简介 + 相关推荐」整体尺寸基准（单一来源） =====
   //

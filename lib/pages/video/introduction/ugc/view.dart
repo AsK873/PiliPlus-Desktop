@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_tokens.dart';
@@ -42,6 +43,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
@@ -312,7 +314,11 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           minimumSize: Size.zero,
           tapTargetSize: .shrinkWrap,
           visualDensity: const VisualDensity(vertical: -2.5),
-          foregroundColor: colorScheme.primary,
+          foregroundColor: ThemeUtils.useNeutralDesktopChrome(
+            colorScheme.brightness,
+          )
+              ? colorScheme.onSurfaceVariant
+              : colorScheme.primary,
           // 右栏整体放大：展开/收起字号与右栏次级文字同一档
           textStyle: TextStyle(
             fontSize: DesktopTokens.sidePanelSecondaryFontSize,
@@ -984,7 +990,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       shape: .circle,
-                      color: colorScheme.surface,
+                      color: AppThemeColors.layerOf(colorScheme),
                     ),
                     child: item.official?.type == 0
                         ? const Icon(
