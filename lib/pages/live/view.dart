@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/button/more_btn.dart';
+import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -52,7 +53,8 @@ class _LivePageState extends State<LivePage>
     final ThemeData theme = Theme.of(context);
     return Container(
       clipBehavior: Clip.hardEdge,
-      margin: const EdgeInsets.symmetric(horizontal: Style.safeSpace),
+      // 只保留左边距：让滚动视口右缘与其它页面一致，右侧滚动条专用车道才能对齐
+      margin: const EdgeInsets.only(left: Style.safeSpace),
       decoration: const BoxDecoration(borderRadius: Style.mdRadius),
       child: refreshIndicator(
         onRefresh: controller.onRefresh,
@@ -65,11 +67,16 @@ class _LivePageState extends State<LivePage>
                 top: Style.cardSpace,
                 bottom: 100,
               ),
-              sliver: SliverMainAxisGroup(
-                slivers: [
-                  Obx(() => _buildTop(theme, controller.topState.value)),
-                  Obx(() => _buildBody(theme, controller.loadingState.value)),
-                ],
+              // 与首页网格一致：卡片网格不限宽（铺满 Sidebar 右侧可用宽度），
+              // 列数按可用宽度动态决定、卡片整卡同比缩放（见 CardGridDelegate）
+              sliver: desktopLimitSliver(
+                SliverMainAxisGroup(
+                  slivers: [
+                    Obx(() => _buildTop(theme, controller.topState.value)),
+                    Obx(() => _buildBody(theme, controller.loadingState.value)),
+                  ],
+                ),
+                maxWidth: double.infinity,
               ),
             ),
           ],
@@ -176,12 +183,14 @@ class _LivePageState extends State<LivePage>
     );
   }
 
-  late final gridDelegate = SliverGridDelegateWithExtentAndRatio(
+  /// 桌面端与首页同一算式（动态列数 + 整卡同比，见 [CardGridDelegate]）；
+  /// 非桌面端逐字沿用原口径（`baseCardWidth` = 原 `maxCrossAxisExtent`）。
+  late final gridDelegate = CardGridDelegate(
+    baseCardWidth: Grid.smallCardWidth,
+    baseContentExtent: textScaler.scale(90),
     mainAxisSpacing: Style.cardSpace,
     crossAxisSpacing: Style.cardSpace,
-    maxCrossAxisExtent: Grid.smallCardWidth,
     childAspectRatio: Style.aspectRatio,
-    mainAxisExtent: textScaler.scale(90),
   );
 
   Widget _buildBody(ThemeData theme, LoadingState<List?> loadingState) {
@@ -240,14 +249,23 @@ class _LivePageState extends State<LivePage>
                     }
                     final item = response[index];
                     if (item is LiveCardList) {
-                      return LiveCardVApp(
-                        item: item.cardData!.smallCardV1!,
-                        showFirstFrame: controller.showFirstFrame,
+                      // gridDelegate.scaled = 卡片文字随本列实际列宽同比（非桌面端原样返回）
+                      return gridDelegate.scaled(
+                        desktopCard(
+                          LiveCardVApp(
+                            item: item.cardData!.smallCardV1!,
+                            showFirstFrame: controller.showFirstFrame,
+                          ),
+                        ),
                       );
                     }
-                    return LiveCardVApp(
-                      item: item,
-                      showFirstFrame: controller.showFirstFrame,
+                    return gridDelegate.scaled(
+                      desktopCard(
+                        LiveCardVApp(
+                          item: item,
+                          showFirstFrame: controller.showFirstFrame,
+                        ),
+                      ),
                     );
                   },
                   itemCount: response.length,
@@ -352,10 +370,13 @@ class _LivePageState extends State<LivePage>
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => PageUtils.toLiveRoom(item.roomid),
-                      onLongPress: () {
-                        Feedback.forLongPress(context);
-                        Get.toNamed('/member?mid=${item.uid}');
-                      },
+                      // 桌面端长按 = 无动作（进 UP 主空间仍由下方右键提供）
+                      onLongPress: PlatformUtils.isMobile
+                          ? () {
+                              Feedback.forLongPress(context);
+                              Get.toNamed('/member?mid=${item.uid}');
+                            }
+                          : null,
                       onSecondaryTap: PlatformUtils.isMobile
                           ? null
                           : () => Get.toNamed('/member?mid=${item.uid}'),

@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
@@ -21,7 +22,7 @@ Widget? addWidget(
   final type = additional.type;
   late final Color bgColor = floor == 1
       ? theme.dividerColor.withValues(alpha: 0.08)
-      : theme.colorScheme.surface;
+      : AppThemeColors.layerOf(theme.colorScheme);
   late final borderRadius = floor == 1 ? null : Style.mdRadius;
   Widget? child;
   try {
@@ -419,7 +420,7 @@ Widget? addWidget(
                 Container(
                   decoration: BoxDecoration(
                     color: floor == 1
-                        ? theme.colorScheme.surface
+                        ? AppThemeColors.layerOf(theme.colorScheme)
                         : theme.dividerColor.withValues(alpha: 0.08),
                     borderRadius: const BorderRadius.all(
                       Radius.circular(8),

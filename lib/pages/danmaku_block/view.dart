@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
@@ -9,6 +10,7 @@ import 'package:PiliPlus/models/user/danmaku_block.dart';
 import 'package:PiliPlus/models/user/danmaku_rule.dart';
 import 'package:PiliPlus/pages/danmaku_block/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter/services.dart';
@@ -103,9 +105,12 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
     if (list.isEmpty) {
       return scrollableError;
     }
-    return ListView.builder(
+    // M8：桌面内容限宽居中（弹幕屏蔽列表）。
+    final listView = ListView.builder(
       itemCount: list.length,
-      padding: .only(bottom: padding.bottom + 100),
+      padding: .only(
+        bottom: PlatformUtils.isDesktop ? 24 : padding.bottom + 100,
+      ),
       itemBuilder: (context, itemIndex) {
         final SimpleRule item = list[itemIndex];
         final child = iconButton(
@@ -149,6 +154,16 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
         );
       },
     );
+    if (PlatformUtils.isDesktop) {
+      // 桌面内容限宽居中（1480 = Style.contentMaxWidth，桌面统一唯一来源）
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Style.contentMaxWidth),
+          child: listView,
+        ),
+      );
+    }
+    return listView;
   }
 
   void _showAddDialog(

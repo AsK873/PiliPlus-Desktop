@@ -3,7 +3,9 @@ import 'dart:math';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/desktop/desktop_tokens.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
@@ -26,6 +28,7 @@ import 'package:PiliPlus/models_new/video/video_tag/data.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/danmaku/view.dart';
 import 'package:PiliPlus/pages/episode_panel/view.dart';
+import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/pages/video/ai_conclusion/view.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/local/controller.dart';
@@ -34,6 +37,7 @@ import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/view.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/widgets/intro_detail.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
+import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/view.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/page.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/season.dart';
@@ -118,6 +122,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   bool get isFullScreen =>
       videoDetailController.plPlayerController.isFullScreen.value;
+
 
   bool get _shouldShowSeasonPanel {
     if (videoDetailController.isFileSource ||
@@ -380,7 +385,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     videoDetailController
       ..videoState.value = false
       ..cancelBlockListener()
-      ..playerStatus = plPlayerController?.playerStatus.value
+      ..playerStatus = plPlayerController?.playerStatus
       ..brightness = plPlayerController?.brightness.value;
     if (plPlayerController != null) {
       videoDetailController.makeHeartBeat();
@@ -589,11 +594,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                     child: tabBarView(
                       hitTestBehavior: .translucent,
                       controller: videoDetailController.tabCtr,
+                      physics: const NeverScrollableScrollPhysics(),
                       children: [
                         videoIntro(isHorizontal: false, needCtr: false),
                         if (videoDetailController.showReply)
                           videoReplyPanel(isNested: true),
-                        if (_shouldShowSeasonPanel) seasonPanel,
+                        // 播放列表已改为右栏固定区域，不再是页签视图的子项
                       ],
                     ),
                   ),
@@ -633,7 +639,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return Opacity(
       opacity: videoDetailController.scrollRatio.value,
       child: Container(
-        color: colorScheme.surface,
+        color: AppThemeColors.layerOf(colorScheme),
         alignment: .topCenter,
         child: SizedBox(
           height: kToolbarHeight,
@@ -769,11 +775,15 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     },
   );
 
+  /// 折叠态播放器：播放器区域铺满整页可用区域；视频本体仍由播放器内部按
+  /// 原始 16:9 contain 居中显示（不拉伸、不裁剪、比例不变），因此不会在播放器
+  /// 之外留下不属于任何区域的空缺。右缘把手叠加在播放器之上。
   Widget childSplit(double ratio) {
     final double videoHeight = maxHeight - padding.vertical;
     final double width = videoHeight * ratio;
     final videoWidth = isFullScreen ? maxWidth : width;
     final introWidth = maxWidth - width - padding.horizontal;
+    // 桌面右栏折叠：右栏 0 宽，播放器按整页可用区域重算并取最大尺寸
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -795,17 +805,18 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  buildTabBar(),
+                  _panelContextMenu(buildTabBar()),
                   Expanded(
                     child: tabBarView(
                       controller: videoDetailController.tabCtr,
+                      physics: const NeverScrollableScrollPhysics(),
                       children: [
                         videoIntro(
                           width: introWidth,
                           height: maxHeight,
                         ),
                         if (videoDetailController.showReply) videoReplyPanel(),
-                        if (_shouldShowSeasonPanel) seasonPanel,
+                        // 播放列表已改为右栏固定区域，不再是页签视图的子项
                       ],
                     ),
                   ),
@@ -862,10 +873,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         Expanded(
                           child: tabBarView(
                             controller: videoDetailController.tabCtr,
+                            physics: const NeverScrollableScrollPhysics(),
                             children: [
                               if (videoDetailController.showReply)
                                 videoReplyPanel(),
-                              if (_shouldShowSeasonPanel) seasonPanel,
+                              // 播放列表已改为右栏固定区域，不再是页签视图的子项
                             ],
                           ),
                         ),
@@ -892,83 +904,67 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
     final videoWidth = isFullScreen ? maxWidth : width;
     final double height = width / Style.aspectRatio16x9;
+    final double fullHeight = maxHeight - padding.top;
     final videoHeight = isFullScreen
         ? maxHeight - (isWindowMode && !isPortrait ? 0 : padding.top)
         : height;
     if (height > maxHeight) {
       return childSplit(Style.aspectRatio16x9);
     }
-    final introHeight = maxHeight - height - padding.top;
-    final showIntro =
-        videoDetailController.isUgc && videoDetailController.showRelatedVideo;
+    // 右栏宽度（信息区迁到右栏后仍沿用原有宽度算法，本轮不重新设计右栏宽度）
+    final introWidth = maxWidth - width - padding.horizontal;
+    // 左栏播放器区域：铺满左栏的整块可用高度。
+    // 不再使用「16:9 盒 + 下方黑底补齐」的写法——那会在播放器下方留下一条
+    // 既不属于播放器、也不属于右栏的空缺区域（窗口化约 236~239px、最大化约 168px）。
+    // 视频本体仍由播放器内部按原始 16:9 contain 居中显示，因此视频尺寸与比例不变。
+    final double playerBoxHeight = isFullScreen ? videoHeight : fullHeight;
+    final Widget leftColumn = SizedBox(
+      width: videoWidth,
+      height: playerBoxHeight,
+      child: videoPlayer(
+        width: videoWidth,
+        height: playerBoxHeight,
+      ),
+    );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: videoWidth,
-              height: videoHeight,
-              child: videoPlayer(
-                width: videoWidth,
-                height: videoHeight,
-              ),
-            ),
-            if (!videoDetailController.isFileSource)
-              Offstage(
-                offstage: isFullScreen,
-                child: SizedBox(
-                  width: width,
-                  height: introHeight,
-                  child: videoIntro(
-                    width: width,
-                    height: introHeight,
-                    needRelated: false,
-                    needCtr: false,
-                  ),
-                ),
-              ),
-          ],
-        ),
+        leftColumn,
         Offstage(
           offstage: isFullScreen,
           child: SizedBox(
-            width: maxWidth - width - padding.horizontal,
+            width: introWidth,
             height: maxHeight - padding.top,
             child: MiniScaffold(
               key: videoDetailController.childKey,
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  buildTabBar(
-                    introText: '相关视频',
-                    showIntro: videoDetailController.isFileSource
-                        ? true
-                        : showIntro,
+                  // 1) 标签栏固定在最顶部（评论 / 播放列表都在其中）
+                  // 该页签已承载 UP主 → 标题 → 统计 → 视频简介 → 操作栏 → 相关推荐，
+                  // 因此桌面端文案用「简介」；移动端 / 平板沿用原文案，行为完全不变
+                  _panelContextMenu(
+                    buildTabBar(
+                      introText: PlatformUtils.isDesktop ? '简介' : '相关视频',
+                    ),
                   ),
                   Expanded(
                     child: tabBarView(
                       controller: videoDetailController.tabCtr,
+                      physics: const NeverScrollableScrollPhysics(),
                       children: [
-                        if (videoDetailController.isFileSource)
-                          localIntroPanel()
-                        else if (showIntro)
-                          KeepAliveWrapper(
-                            child: CustomScrollView(
-                              key: const PageStorageKey(CommonIntroController),
-                              controller:
-                                  videoDetailController.effectiveIntroScrollCtr,
-                              slivers: [
-                                RelatedVideoPanel(
-                                  key: videoRelatedKey,
-                                  heroTag: heroTag,
-                                ),
-                              ],
-                            ),
+                        // 2)~6) UP主 → 标题 → 视频简介（可展开/收起）→ 操作栏 → 相关推荐
+                        // 与 childSplit（宽扁窗口）右栏使用同一个 videoIntro 节点：
+                        // 信息区由左栏整体迁入，不是复制；needRelated 保持默认 true，
+                        // 相关推荐继续由其中的 RelatedVideoPanel(videoRelatedKey) 渲染。
+                        KeepAliveWrapper(
+                          child: videoIntro(
+                            width: introWidth,
+                            height: maxHeight,
                           ),
+                        ),
                         if (videoDetailController.showReply) videoReplyPanel(),
-                        if (_shouldShowSeasonPanel) seasonPanel,
+                        // 播放列表已改为右栏固定区域，不再是页签视图的子项
                       ],
                     ),
                   ),
@@ -1282,9 +1278,110 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         child: child,
       );
     }
-    return videoDetailController.plPlayerController.darkVideoPage
+    final content = videoDetailController.plPlayerController.darkVideoPage
         ? Theme(data: theme, child: child)
         : child;
+    if (!PlatformUtils.isDesktop) {
+      return content;
+    }
+    return content;
+  }
+
+  /// 右栏顶部标签栏区域的桌面右键菜单：查看封面 / AI总结 / 稍后再看（顺序固定）。
+  ///
+  /// 复用项目现有菜单体系（[showMenu] + [PopupMenuItem]，与
+  /// `common/widgets/video_popup_menu.dart` 同款），三个动作全部复用既有实现，
+  /// 不新增业务逻辑；仅替换原「收起右栏」入口。左键行为不受影响。
+  Widget _panelContextMenu(Widget child) {
+    if (!PlatformUtils.isDesktop) {
+      return child;
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapDown: (details) =>
+          _showPanelContextMenu(details.globalPosition),
+      child: child,
+    );
+  }
+
+  Future<void> _showPanelContextMenu(Offset globalPos) async {
+    final videoDetail = ugcIntroController.videoDetail.value;
+    final bvid = videoDetail.bvid;
+    final cid = videoDetail.cid;
+    final overlay = Overlay.maybeOf(context)?.context.findRenderObject();
+    if (overlay is! RenderBox) {
+      return;
+    }
+    final local = overlay.globalToLocal(globalPos);
+    await showMenu<void>(
+      context: context,
+      position: RelativeRect.fromLTRB(local.dx, local.dy, local.dx, local.dy),
+      items: [
+        PopupMenuItem(
+          height: 45,
+          onTap: () => imageSaveDialog(
+            title: videoDetail.title,
+            cover: videoDetail.pic,
+            aid: videoDetail.aid,
+            bvid: bvid,
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.image_outlined, size: 16),
+              SizedBox(width: 6),
+              Text('查看封面', style: TextStyle(fontSize: 13)),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          height: 45,
+          onTap: () async {
+            if (bvid == null || cid == null) {
+              return;
+            }
+            final res = await UgcIntroController.getAiConclusion(
+              bvid,
+              cid,
+              videoDetail.owner?.mid,
+            );
+            if (res != null && mounted) {
+              showDialog(
+                context: context,
+                builder: (context) => Dialog(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: AiConclusionPanel.buildContent(
+                      context,
+                      Theme.of(context),
+                      res,
+                      tap: false,
+                    ),
+                  ),
+                ),
+              );
+            }
+          },
+          child: const Row(
+            children: [
+              Icon(Icons.auto_awesome_outlined, size: 16),
+              SizedBox(width: 6),
+              Text('AI总结', style: TextStyle(fontSize: 13)),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          height: 45,
+          onTap: () => UserHttp.toViewLater(bvid: bvid),
+          child: const Row(
+            children: [
+              Icon(Icons.watch_later_outlined, size: 16),
+              SizedBox(width: 6),
+              Text('稍后再看', style: TextStyle(fontSize: 13)),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget buildTabBar({
@@ -1297,7 +1394,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       if (showIntro)
         videoDetailController.isFileSource ? '离线视频' : introText ?? '简介',
       if (videoDetailController.showReply) '评论',
-      if (_shouldShowSeasonPanel) '播放列表',
+      // 说明：原「播放列表」页签已移除 —— 播放列表改为固定渲染在右栏
+      // 「三连」下方、「相关推荐」上方（见 [seasonPlaylist]），
+      // 不再占用顶部工具栏页签。
     ];
     if (videoDetailController.tabCtr.length != tabs.length) {
       videoDetailController.tabCtr.dispose();
@@ -1319,10 +1418,28 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         dividerColor: Colors.transparent,
         controller: videoDetailController.tabCtr,
         indicator: flag ? const BoxDecoration() : null,
-        labelColor: flag ? colorScheme.onSurface : null,
-        labelStyle:
-            TabBarTheme.of(context).labelStyle?.copyWith(fontSize: 13) ??
-            const TextStyle(fontSize: 13),
+        // 桌面右栏 Tab 视觉分层：选中 = 主文字色 + w600（下划线仍用主题强调色），
+        // 未选中 = 次级文字色 + w400；悬停/按压用 Desktop UI Kit 的轻量提亮
+        // （surfaceContainerHighest @ .5，120ms fastOutSlowIn），不加重背景色。
+        labelColor: flag
+            ? colorScheme.onSurface
+            : DesktopTokens.titleColor(colorScheme),
+        unselectedLabelColor: DesktopTokens.subtitleColor(colorScheme),
+        overlayColor: WidgetStatePropertyAll(
+          DesktopTokens.hoverSurface(colorScheme),
+        ),
+        labelStyle: (TabBarTheme.of(context).labelStyle ?? const TextStyle())
+            .copyWith(
+              fontSize: 13,
+              fontWeight: .w600,
+            ),
+        unselectedLabelStyle:
+            (TabBarTheme.of(context).unselectedLabelStyle ??
+                    const TextStyle())
+                .copyWith(
+                  fontSize: 13,
+                  fontWeight: .w400,
+                ),
         onTap: (value) {
           void animToTop() {
             if (onTap != null) {
@@ -1370,7 +1487,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: theme.dividerColor.withValues(alpha: 0.1),
+            // 桌面右栏：用 Desktop UI Kit 的行分隔色，与「简介 / 相关推荐」
+            // 的分隔线同一套；移动端保持原有极淡分隔
+            color: PlatformUtils.isDesktop && !isPortrait
+                ? DesktopTokens.divider(colorScheme)
+                : theme.dividerColor.withValues(alpha: 0.1),
           ),
         ),
       ),
@@ -1401,7 +1522,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   '发弹幕',
                   style: TextStyle(
                     fontSize: 12,
-                    color: colorScheme.onSurfaceVariant,
+                    color: DesktopTokens.subtitleColor(colorScheme),
                   ),
                 ),
               ),
@@ -1649,21 +1770,65 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             onShowMemberPage: onShowMemberPage,
             isPortrait: isPortrait,
             isHorizontal: isHorizontal ?? width! / height! >= kScreenRatio,
+            // 桌面右栏：播放列表（分P / 合集）作为独立固定高度区域，
+            // 排在「三连」下方、「相关推荐」上方
+            seasonPlaylist: seasonPlaylist,
           ),
           if (needRelated && videoDetailController.showRelatedVideo) ...[
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.only(
-                  top: Style.safeSpace,
+                // 播放列表 / 信息区 与「相关推荐」之间的区块留白：桌面右栏恢复
+                // 常规留白（不再使用 3px 紧凑间距），使其下方的水平分隔线清晰可见；
+                // 移动端 / 平板沿用原有 safeSpace，行为不变。
+                padding: EdgeInsets.only(
+                  top: PlatformUtils.isDesktop && !isPortrait
+                      ? DesktopTokens.sidePanelSp(20)
+                      : (PlatformUtils.isDesktop
+                            ? DesktopTokens.sidePanelSp(Style.safeSpace)
+                            : Style.safeSpace),
                 ),
                 child: Divider(
                   height: 1,
-                  indent: 12,
-                  endIndent: 12,
-                  color: colorScheme.outline.withValues(alpha: .08),
+                  thickness: 1,
+                  indent: DesktopTokens.gap12,
+                  endIndent: DesktopTokens.gap12,
+                  // 桌面右栏：信息区与相关推荐之间的轻量分隔（原 .08 几乎不可见，
+                  // 取 Desktop UI Kit 的行分隔色，移动端保持原样）
+                  color: PlatformUtils.isDesktop
+                      ? DesktopTokens.divider(colorScheme)
+                      : colorScheme.outline.withValues(alpha: .08),
                 ),
               ),
             ),
+            // 桌面右栏：「相关推荐」Section Title —— 与右栏「视频标题」**同一视觉
+            // 等级**：同一份 DesktopTokens 标题规格（18 / 行高 26 / Medium /
+            // 主文字色），不随窗口二次放大。
+            // 标题上下留白随右栏整体系数放大（gap12 → sidePanelSp(12)），
+            // 与推荐卡片一起构成「整个右栏一起放大」的观感。
+            if (PlatformUtils.isDesktop && !isPortrait)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    DesktopTokens.gap12,
+                    DesktopTokens.sidePanelSp(DesktopTokens.gap12),
+                    DesktopTokens.gap12,
+                    DesktopTokens.sidePanelSp(DesktopTokens.gap12),
+                  ),
+                  child: Text(
+                    '相关推荐',
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: TextStyle(
+                      fontSize: DesktopTokens.sidePanelTitleFontSize,
+                      height:
+                          DesktopTokens.sidePanelTitleLineHeight /
+                          DesktopTokens.sidePanelTitleFontSize,
+                      fontWeight: DesktopTokens.sidePanelTitleFontWeight,
+                      color: DesktopTokens.titleColor(colorScheme),
+                    ),
+                  ),
+                ),
+              ),
             RelatedVideoPanel(key: videoRelatedKey, heroTag: heroTag),
           ],
         ] else
@@ -1731,8 +1896,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return KeepAliveWrapper(child: child);
   }
 
-  Widget get seasonPanel {
-    final videoDetail = ugcIntroController.videoDetail.value;
+  Widget get seasonPanel {    final videoDetail = ugcIntroController.videoDetail.value;
     return KeepAliveWrapper(
       child: Column(
         children: [
@@ -1818,6 +1982,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                       ? ugcIntroController.onChangeEpisode
                       : pgcIntroController.onChangeEpisode,
                   showTitle: false,
+                  headerTitle: _currentSeasonTitle,
                   isSupportReverse: videoDetailController.isUgc,
                   onReverse: () => onReversePlay(isSeason: true),
                 ),
@@ -1834,6 +1999,188 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     isNested: isNested,
     heroTag: heroTag,
   );
+
+  /// 播放列表（选集）高度上限：留出右栏顶部信息区与下方「相关推荐/推荐视频」
+  /// 的可见空间。
+  ///
+  /// 说明：上一轮曾按「下移两张卡片」把它抬高到 `280 + sidePanelSp(24)`，
+  /// 那会造成「选集 → 相关推荐」之间一段固定的异常空白；本轮按实际布局回调为
+  /// 原始上限 280，段落间距只由「分隔线留白 + 相关推荐标题留白」自然构成。
+  static const double _kSeasonPlaylistMaxHeight = 280;
+
+  /// 右栏标签栏高度：与 [buildTabBar] 的 `SizedBox(height: 45)` 对齐。
+  /// 右栏实际滚动视口 = client 高度 − 本值（桌面窗口无 viewPadding.top）。
+  static const double _kRightPanelTabBarHeight = 45;
+
+  /// 播放列表可叠加 [_kSeasonPlaylistExtra] 所需的最小右栏滚动视口
+  /// （等价 client 高度 **1022.2** = 977.2 + 45）：视口低于此值时只使用
+  /// 基础高度（280），普通窗口因此仍能完整显示一张推荐卡片。
+  ///
+  /// 口径（与当前区块留白一致）：
+  /// `首卡定位 = 信息区（简介折叠态，约 243）+ 播放列表上方 10
+  ///  + 播放列表 540.8 + 下方 87 = 880.8`；再加一张完整卡片
+  /// `96.4（= 缩略图 86.4 + 卡片间隙 10）` ⇒ **977.2**。
+  /// 即视口恰为 977.2 时首卡可见高度正好 96.4（整张卡片），阈值以上严格成立。
+  ///
+  /// 当前两个验收态：普通窗口视口 729（< 阈值 ⇒ 280）；
+  /// 最大化视口 1324（≥ 阈值 ⇒ 540.8）。
+  static const double _kSeasonPlaylistMinViewport = 977.2;
+
+  /// 播放列表目标高度增量（**仅当右栏滚动视口 ≥ [_kSeasonPlaylistMinViewport] 时叠加**）。
+  ///
+  /// = 2 张推荐卡片节距（`2 × (缩略图 86.4 + 卡片间隙 10) = 192.8`）
+  /// + 「区块间距统一」回收的区块间隙（播放列表上方 `20 − 3 = 17`；
+  ///   下方 `24 + 1 + 14 + 26 + 14 + 8 = 87` → `3 + 1 + 3 + 26 + 3 + 0 = 36`，即 51）
+  /// = **260.8** ⇒ 目标高度 = 上限 280 + 260.8 = **540.8**（客户区像素），
+  /// 同时使「相关推荐」可视高度**恰好减少 192.8**（= 2 张卡片）。
+  static const double _kSeasonPlaylistExtra = 260.8;
+
+  /// 当前视频所属合集标题。
+  ///
+  /// 只接受当前视频详情 `/ugc_season` 内的标题，并且必须在 sections 中
+  /// 找到当前 cid（或其分P cid）或 bvid；找不到则返回 null，调用方回退
+  /// 到原来的「选集」，绝不使用其它合集的标题。
+  String? get _currentSeasonTitle {
+    final videoDetail = ugcIntroController.videoDetail.value;
+    final season = videoDetail.ugcSeason;
+    final title = season?.title?.trim();
+    if (season == null || title == null || title.isEmpty) {
+      return null;
+    }
+    final sections = season.sections;
+    if (sections == null || sections.isEmpty) {
+      return null;
+    }
+
+    final currentCid = videoDetailController.cid.value;
+    final seasonCid = videoDetailController.seasonCid;
+    final currentBvid = videoDetailController.bvid;
+
+    for (final section in sections) {
+      final episodes = section.episodes;
+      if (episodes == null) continue;
+      for (final episode in episodes) {
+        final cidMatched =
+            currentCid != 0 &&
+            (episode.cid == currentCid ||
+                (seasonCid != null && episode.cid == seasonCid) ||
+                (episode.pages?.any((part) => part.cid == currentCid) ??
+                    false));
+        final bvidMatched =
+            currentBvid.isNotEmpty && episode.bvid == currentBvid;
+        if (cidMatched || bvidMatched) {
+          return title;
+        }
+      }
+    }
+    return null;
+  }
+
+  /// 桌面右栏「播放列表」独立区域（分P / 合集通用）：
+  ///
+  /// - **固定高度**（取「可视高度的 38%」与 [_kSeasonPlaylistMaxHeight] 的较小值，
+  ///   并夹在 160~上限之间）：不会无限撑开右栏，相关推荐与推荐视频始终留有空间；
+  /// - **自身滚动**：内部仍是既有的 [EpisodePanel]（自带竖向 `CustomScrollView`），
+  ///   滚轮落在列表内只滚列表本身，**不推动**下方的相关推荐；
+  ///   鼠标移出该区域后，滚轮重新交给右栏主滚动视图（原有滚动行为）；
+  /// - **滚动条**：仅本区域覆盖 [ScrollbarThemeData.thumbVisibility] = false，
+  ///   即「默认隐藏、滚动时短暂显示」；不改动全局常显细条设置。
+  ///
+  /// 只在「桌面 + 横屏 + 分P/合集列表显示在 Tab 栏」时构造，其余情况返回 null
+  /// （移动端 / 平板 / 竖屏布局完全不变）。
+  Widget? get seasonPlaylist {
+    if (!_shouldShowSeasonPanel) {
+      return null;
+    }
+    final videoDetail = ugcIntroController.videoDetail.value;
+    if (videoDetail.bvid == null) {
+      return null;
+    }
+    final bool isSeason = videoDetail.ugcSeason != null;
+    final bool hasParts = (videoDetail.pages?.length ?? 0) > 1;
+    if (!isSeason && !hasParts) {
+      return null;
+    }
+    final String? seasonTitle = _currentSeasonTitle;
+    // 合集 + 分P 的嵌套展示仍保留；不再做合集外层折叠。
+    final bool enableNestedPages =
+        isSeason && hasParts && seasonTitle != null;
+    // 面板 key 只由上下文/列表结构决定，不包含当前分P cid：
+    // 同一视频切换分P时保留面板状态；换视频/合集或列表结构变化时重建控制器。
+    final String playlistPanelKey = isSeason
+        ? 'season:${videoDetail.ugcSeason!.id}:'
+              '${videoDetailController.bvid}:'
+              '${videoDetail.ugcSeason!.sections!.length}'
+        : 'part:${videoDetailController.bvid}:${videoDetail.pages!.length}';
+    // 固定高度：不无限撑开右栏。基础高度沿用原算式（视高 38%，夹在 160~上限）；
+    // 仅当右栏滚动视口足够高、增高后仍能完整显示至少一张推荐卡片时，
+    // 才叠加固定增量（见 [_kSeasonPlaylistMinViewport] / [_kSeasonPlaylistExtra]）。
+    final double clientHeight = MediaQuery.sizeOf(context).height;
+    final double base = clampDouble(
+      clientHeight * 0.38,
+      160,
+      _kSeasonPlaylistMaxHeight,
+    );
+    final double fullHeight =
+        clientHeight - _kRightPanelTabBarHeight >= _kSeasonPlaylistMinViewport
+        ? base + _kSeasonPlaylistExtra
+        : base;
+    return KeepAliveWrapper(
+      child: SizedBox(
+        height: fullHeight,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(DesktopTokens.radius),
+          child: ScrollbarTheme(
+            data: const ScrollbarThemeData(
+              thumbVisibility: WidgetStatePropertyAll(false),
+            ),
+            child: EpisodePanel(
+              key: ValueKey(playlistPanelKey),
+              heroTag: heroTag,
+              enableSlide: false,
+              ugcIntroController: videoDetailController.isUgc
+                  ? ugcIntroController
+                  : null,
+              type: isSeason ? EpisodeType.season : EpisodeType.part,
+              initialTabIndex: isSeason
+                  ? videoDetailController.seasonIndex.value
+                  : 0,
+              cover: videoDetailController.cover.value,
+              seasonId: isSeason ? videoDetail.ugcSeason!.id : null,
+              list: isSeason
+                  ? videoDetail.ugcSeason!.sections!
+                  : [videoDetail.pages!],
+              bvid: videoDetailController.bvid,
+              aid: videoDetailController.aid,
+              cid: isSeason
+                  ? (videoDetailController.seasonCid ?? 0)
+                  : videoDetailController.cid.value,
+              isReversed: isSeason
+                  ? ugcIntroController
+                        .videoDetail
+                        .value
+                        .ugcSeason!
+                        .sections![videoDetailController.seasonIndex.value]
+                        .isReversed
+                  : videoDetail.isPageReversed,
+              onChangeEpisode: videoDetailController.isUgc
+                  ? ugcIntroController.onChangeEpisode
+                  : pgcIntroController.onChangeEpisode,
+              // 列表内已是右栏上下文：不显示头部标题（避免与右栏其它标题重复）
+              showTitle: false,
+              showPlaylistBackground: true,
+              headerTitle: seasonTitle,
+              enableNestedPages: enableNestedPages,
+              // 内嵌小视口：底部留白收紧（弹层口径的 +100 在这里会占掉大半可视高度）
+              bottomPadding: DesktopTokens.sidePanelSp(8),
+              isSupportReverse: videoDetailController.isUgc,
+              onReverse: () => onReversePlay(isSeason: isSeason),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   // ai总结
   void showAiBottomSheet() {

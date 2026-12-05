@@ -8,9 +8,11 @@ enum BottomControlType {
   subtitle,
   speed,
   fullscreen,
+  webFullScreen,
   viewPoints,
   superResolution,
   dmChart,
   qa,
   aiTranslate,
+  volume,
 }

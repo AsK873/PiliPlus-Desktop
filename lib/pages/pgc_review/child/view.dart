@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
@@ -141,6 +142,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
                 showModalBottomSheet(
                   context: context,
                   useSafeArea: true,
+                  enableDrag: !PlatformUtils.isDesktop,
                   isScrollControlled: true,
                   builder: (context) {
                     return PgcReviewPostPanel(
@@ -194,7 +196,8 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
                 },
               )
             : null,
-        onLongPress: !isLongReview ? showMore : null,
+        // 桌面端长按 = 无动作（展开/收起仍由下方右键 onSecondaryTap 提供）
+        onLongPress: !isLongReview && PlatformUtils.isMobile ? showMore : null,
         onSecondaryTap: !isLongReview && !PlatformUtils.isMobile
             ? showMore
             : null,
@@ -381,7 +384,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
   }
 
   Widget _buildHeader(ThemeData theme) => SliverFloatingHeaderWidget(
-    backgroundColor: theme.colorScheme.surface,
+    backgroundColor: AppThemeColors.layerOf(theme.colorScheme),
     child: Padding(
       padding: const EdgeInsets.fromLTRB(12, 2.5, 6, 2.5),
       child: Row(

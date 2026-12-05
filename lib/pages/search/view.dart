@@ -13,6 +13,7 @@ import 'package:PiliPlus/pages/search/widgets/hot_keyword.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/utils/em.dart' show Em;
 import 'package:PiliPlus/utils/extension/size_ext.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -142,7 +143,10 @@ class _SearchPageState extends State<SearchPage> {
                   .map(
                     (item) => InkWell(
                       borderRadius: const .all(.circular(4)),
-                      onTap: () => _searchController.onClickKeyword(item.term!),
+                      onTap: () => _searchController.onClickKeyword(
+                        item.term!,
+                        clearSuggest: false,
+                      ),
                       child: Padding(
                         padding: const .only(left: 20, top: 9, bottom: 9),
                         child: Text.rich(
@@ -354,9 +358,20 @@ class _SearchPageState extends State<SearchPage> {
                   (context, index) => SearchText(
                     text: list[index],
                     onTap: _searchController.onClickKeyword,
-                    onLongPress: _searchController.onLongSelect,
-                    fontSize: 14,
+                    // 桌面端长按 = 无动作（长按删除单条历史仅在触屏保留）
+                    onLongPress: PlatformUtils.isMobile
+                        ? _searchController.onLongSelect
+                        : null,
+                    onSecondaryTapDown: PlatformUtils.isDesktop
+                        ? (details) => _searchController.onSecondaryTapHistory(
+                            list[index],
+                            details.globalPosition,
+                          )
+                        : null,
                     height: 1,
+                    maxLines: 1,
+                    fontSize: 14,
+                    overflow: .ellipsis,
                     padding: const .fromLTRB(11, 8, 11, 0),
                   ),
                 ),

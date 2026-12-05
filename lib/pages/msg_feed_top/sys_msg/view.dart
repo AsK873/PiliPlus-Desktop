@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/skeleton/msg_feed_sys_msg_.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
+import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
@@ -45,8 +46,11 @@ class _SysMsgPageState extends State<SysMsgPage> {
               padding: EdgeInsets.only(
                 bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
               ),
-              sliver: Obx(
-                () => _buildBody(theme, _sysMsgController.loadingState.value),
+              // 桌面端内容限宽居中（默认 1480 = Style.contentMaxWidth）
+              sliver: desktopLimitSliver(
+                Obx(
+                  () => _buildBody(theme, _sysMsgController.loadingState.value),
+                ),
               ),
             ),
           ],
@@ -94,7 +98,7 @@ class _SysMsgPageState extends State<SysMsgPage> {
               );
               return ListTile(
                 safeArea: true,
-                onLongPress: onLongPress,
+                onLongPress: PlatformUtils.isMobile ? onLongPress : null,
                 onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
                 title: Text(
                   "${item.title}",

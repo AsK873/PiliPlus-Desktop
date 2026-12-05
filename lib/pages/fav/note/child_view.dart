@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -47,8 +48,12 @@ class _FavNoteChildPageState extends State<FavNoteChildPage>
           slivers: [
             SliverPadding(
               padding: EdgeInsets.only(bottom: padding.bottom + 100),
-              sliver: Obx(
-                () => _buildBody(_favNoteController.loadingState.value),
+              // 与首页网格一致：卡片网格不限宽、列数按可用宽度动态决定
+              sliver: desktopLimitSliver(
+                Obx(
+                  () => _buildBody(_favNoteController.loadingState.value),
+                ),
+                maxWidth: double.infinity,
               ),
             ),
           ],
@@ -146,10 +151,13 @@ class _FavNoteChildPageState extends State<FavNoteChildPage>
                     _favNoteController.onLoadMore();
                   }
                   final item = response[index];
-                  return FavNoteItem(
-                    item: item,
-                    ctr: _favNoteController,
-                    onSelect: () => _favNoteController.onSelect(item),
+                  // gridDelegate.scaled = 卡片文字随本列实际列宽同比（非桌面端原样返回）
+                  return gridDelegate.scaled(
+                    FavNoteItem(
+                      item: item,
+                      ctr: _favNoteController,
+                      onSelect: () => _favNoteController.onSelect(item),
+                    ),
                   );
                 },
                 itemCount: response.length,

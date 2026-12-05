@@ -26,6 +26,8 @@ import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/common/widgets/image_viewer/desktop_image_preview.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
@@ -426,6 +428,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage> {
                               context: context,
                               isScrollControlled: true,
                               useSafeArea: true,
+                              enableDrag: !PlatformUtils.isDesktop,
                               builder: (context) => RepostPanel(
                                 item: controller.opusData,
                                 dynIdStr: controller.articleData?.dynIdStr,
@@ -525,11 +528,39 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage> {
               }
               return GestureDetector(
                 behavior: .opaque,
-                onTap: () => PageUtils.imageView(
-                  quality: 60,
-                  imgList: pics.map((e) => SourceModel(url: e.url!)).toList(),
-                  initialPage: index,
-                ),
+                onTap: () {
+                  if (PlatformUtils.isDesktop) {
+                    final urls = pics.map((e) => e.url!).toList();
+                    final heroTags = urls.toSet().length == urls.length
+                        ? urls
+                        : null;
+                    showDesktopImagePreview(
+                      context,
+                      images: pics
+                          .map(
+                            (e) => DesktopPreviewImage(
+                              url: e.url!,
+                              displayUrl: ImageUtils.thumbnailUrl(e.url, 60),
+                              width: e.width?.toInt(),
+                              height: e.height?.toInt(),
+                            ),
+                          )
+                          .toList(),
+                      initialIndex: index,
+                      options: DesktopPreviewOptions(
+                        host: DesktopPreviewHost.heroRoute,
+                        heroTags: heroTags,
+                        displayQuality: 100,
+                      ),
+                    );
+                    return;
+                  }
+                  PageUtils.imageView(
+                    quality: 60,
+                    imgList: pics.map((e) => SourceModel(url: e.url!)).toList(),
+                    initialPage: index,
+                  );
+                },
                 child: Hero(
                   tag: pic.url!,
                   child: Stack(

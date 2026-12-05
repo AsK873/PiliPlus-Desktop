@@ -1,5 +1,69 @@
 part of 'view.dart';
 
+/// 桌面「系统全屏」下放大的播放器 UI 控制层包装。
+///
+/// 用「虚拟视口」实现：先让 [child] 在缩小后的坐标系
+/// (`width / scale` × `height / scale`) 里按原逻辑布局，再用 [Transform.scale]
+/// 以左上角为原点放大 [scale] 倍。放大后占位仍是原来的 `width` × `height`，
+/// 只有控件本身变大，不会让父级约束去重排整个播放器。
+///
+/// [scale] <= 1.0（普通窗口、窗口最大化、小尺寸全屏）或非桌面系统全屏时
+/// 直接返回 [child]，不引入 Transform / LayoutBuilder / SizedBox 任何层。
+class _PlayerUiScale extends StatelessWidget {
+  const _PlayerUiScale({
+    required this.scale,
+    required this.viewport,
+    required this.child,
+    this.alignment = Alignment.topLeft,
+  });
+
+  /// 放大倍率，来自 `build()` 中按 `maxWidth`/`maxHeight` 算好的值。
+  final double scale;
+
+  /// 播放器整体尺寸：高度约束无界时（只给 left/right 的 Positioned）的兜底视口。
+  final Size viewport;
+
+  /// child 在虚拟视口内的对齐方式；底部对齐的浮层（进度条）传 [Alignment.bottomCenter]。
+  final Alignment alignment;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (scale <= 1.0 ||
+        !PlatformUtils.isDesktop ||
+        !isDesktopSystemFullScreen) {
+      return child;
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : viewport.width;
+        final height = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : viewport.height;
+        return SizedBox(
+          width: width,
+          height: height,
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: width / scale,
+            maxWidth: width / scale,
+            minHeight: height / scale,
+            maxHeight: height / scale,
+            child: Transform.scale(
+              scale: scale,
+              alignment: Alignment.topLeft,
+              child: Align(alignment: alignment, child: child),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 Widget buildDmChart(
   Color color,
   List<double> dmTrend,
@@ -51,6 +115,8 @@ Widget buildDmChart(
   );
 }
 
+const double _kBarMargin = 20.0;
+
 Widget buildSeekPreviewWidget(
   PlPlayerController plPlayerController,
   double maxWidth,
@@ -83,38 +149,64 @@ Widget buildSeekPreviewWidget(
         double imgXSize = data.imgXSize;
         double imgYSize = data.imgYSize;
 
-        return Align(
-          alignment: Alignment.center,
-          child: Obx(
-            () {
-              final index = plPlayerController.previewIndex.value!;
-              int pageIndex = (index ~/ totalPerImage).clamp(
-                0,
-                data.image.length - 1,
-              );
-              int align = index % totalPerImage;
-              int x = align % imgXLen;
-              int y = align ~/ imgYLen;
-              final url = data.image[pageIndex];
+        return Obx(
+          () {
+            final index = plPlayerController.previewIndex.value!;
+            int pageIndex = (index ~/ totalPerImage).clamp(
+              0,
+              data.image.length - 1,
+            );
+            int align = index % totalPerImage;
+            int x = align % imgXLen;
+            int y = align ~/ imgYLen;
+            final url = data.image[pageIndex];
 
-              return ClipRRect(
-                borderRadius: Style.mdRadius,
-                child: VideoShotImage(
-                  url: url,
-                  x: x,
-                  y: y,
-                  imgXSize: imgXSize,
-                  imgYSize: imgYSize,
-                  height: height,
-                  imageCache: plPlayerController.previewCache,
-                  onSetSize: (xSize, ySize) => data
-                    ..imgXSize = imgXSize = xSize
-                    ..imgYSize = imgYSize = ySize,
-                  isMounted: isMounted,
-                ),
+            final dx = plPlayerController.hoverDx;
+            final hovering = dx != null;
+            final position = hovering
+                ? DurationUtils.formatDuration(
+                    plPlayerController.seekPosition.value,
+                  )
+                : null;
+
+            final child = ClipRRect(
+              borderRadius: Style.mdRadius,
+              child: VideoShotImage(
+                url: url,
+                x: x,
+                y: y,
+                imgXSize: imgXSize,
+                imgYSize: imgYSize,
+                height: height,
+                imageCache: plPlayerController.previewCache,
+                onSetSize: (xSize, ySize) => data
+                  ..imgXSize = imgXSize = xSize
+                  ..imgYSize = imgYSize = ySize,
+                isMounted: isMounted,
+                position: position,
+              ),
+            );
+
+            if (hovering) {
+              final width = height * imgXSize / imgYSize;
+              final maxLeft = math.max(
+                _kBarMargin,
+                maxWidth - width - _kBarMargin,
               );
-            },
-          ),
+              final left = clampDouble(
+                dx - width / 2,
+                _kBarMargin,
+                maxLeft,
+              );
+
+              return Positioned(
+                left: left,
+                bottom: 80,
+                child: child,
+              );
+            }
+            return Center(child: child);
+          },
         );
       } catch (e) {
         if (kDebugMode) rethrow;
@@ -136,6 +228,7 @@ class VideoShotImage extends StatefulWidget {
     required this.height,
     required this.onSetSize,
     required this.isMounted,
+    this.position,
   });
 
   final Map<String, ui.Image?> imageCache;
@@ -147,6 +240,7 @@ class VideoShotImage extends StatefulWidget {
   final double height;
   final Function(double imgXSize, double imgYSize) onSetSize;
   final ValueGetter<bool> isMounted;
+  final String? position;
 
   @override
   State<VideoShotImage> createState() => _VideoShotImageState();
@@ -271,7 +365,7 @@ class _VideoShotImageState extends State<VideoShotImage> {
   late final _borderPaint = Paint()
     ..color = Colors.white
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 1.5;
+    ..strokeWidth = kPreviewStroke;
 
   @override
   Widget build(BuildContext context) {
@@ -284,6 +378,7 @@ class _VideoShotImageState extends State<VideoShotImage> {
         rrect: _rrect,
         imgPaint: _imgPaint,
         borderPaint: _borderPaint,
+        position: widget.position,
       );
     }
     return const SizedBox.shrink();
@@ -411,7 +506,7 @@ class _RenderVideoTime extends RenderBox {
   set duration(String value) {
     if (_duration == value) return;
     _duration = value;
-    final paragraph = _buildParagraph(const Color(0xFFD0D0D0), _duration);
+    final paragraph = _buildParagraph(PlayerColors.secondaryText, _duration);
     if (paragraph.maxIntrinsicWidth != _cache?.maxIntrinsicWidth) {
       markNeedsLayout();
     } else {
@@ -456,7 +551,7 @@ class _RenderVideoTime extends RenderBox {
   @override
   ui.Size computeDryLayout(covariant BoxConstraints constraints) {
     final paragraph = _cache ??= _buildParagraph(
-      const Color(0xFFD0D0D0),
+      PlayerColors.secondaryText,
       _duration,
     );
     return Size(paragraph.maxIntrinsicWidth, paragraph.height * 2);
@@ -477,7 +572,7 @@ class _RenderVideoTime extends RenderBox {
 
   @override
   void paint(PaintingContext context, ui.Offset offset) {
-    final para = _buildParagraph(Colors.white, _position);
+    final para = _buildParagraph(PlayerColors.secondaryText, _position);
     context.canvas
       ..drawParagraph(
         para,

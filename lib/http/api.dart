@@ -261,8 +261,7 @@ abstract final class Api {
   static const String searchDefault = '/x/web-interface/wbi/search/default';
 
   // 搜索关键词
-  static const String searchSuggest =
-      'https://s.search.bilibili.com/main/suggest';
+  static const String searchSuggest = '/x/web-interface/suggest';
 
   // 分类搜索
   static const String searchByType = '/x/web-interface/wbi/search/type';
@@ -409,9 +408,13 @@ abstract final class Api {
   // 黑名单
   static const String blackLst = '/x/relation/blacks';
 
-  // github 获取最新版
+  // github 获取最新版（非 Windows 平台沿用上游更新源）
   static const String latestApp =
       'https://api.github.com/repos/bggRGjQaUbCoE/PiliPlus/releases';
+
+  // github 获取最新版（Windows 桌面版）
+  static const String latestDesktopApp =
+      'https://api.github.com/repos/AsK873/PiliPlus-Desktop/releases';
 
   // 多少人在看
   // https://api.bilibili.com/x/player/online/total?aid=913663681&cid=1203559746&bvid=BV1MM4y1s7NZ&ts=56427838

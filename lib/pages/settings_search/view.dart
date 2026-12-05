@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
@@ -8,6 +9,7 @@ import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart';
 import 'package:PiliPlus/pages/setting/models/privacy_settings.dart';
 import 'package:PiliPlus/pages/setting/models/recommend_settings.dart';
+import 'package:PiliPlus/pages/setting/models/shield_settings.dart';
 import 'package:PiliPlus/pages/setting/models/style_settings.dart';
 import 'package:PiliPlus/pages/setting/models/video_settings.dart';
 import 'package:PiliPlus/utils/grid.dart';
@@ -35,6 +37,7 @@ class _SettingsSearchPageState
     ...videoSettings,
     ...playSettings,
     ...styleSettings,
+    ...shieldSettings,
   ];
 
   @override
@@ -94,19 +97,22 @@ class _SettingsSearchPageState
         child: CustomScrollView(
           slivers: [
             ViewSliverSafeArea(
-              sliver: Obx(
-                () => _list.isEmpty
-                    ? const HttpError()
-                    : SliverWaterfallFlow(
-                        gridDelegate:
-                            SliverWaterfallFlowDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: Grid.smallCardWidth * 2,
-                            ),
-                        delegate: SliverChildBuilderDelegate(
-                          (_, index) => _list[index].widget,
-                          childCount: _list.length,
+              // M8：桌面内容限宽居中（设置搜索）。
+              sliver: desktopLimitSliver(
+                Obx(
+                  () => _list.isEmpty
+                      ? const HttpError()
+                      : SliverWaterfallFlow(
+                          gridDelegate:
+                              SliverWaterfallFlowDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: Grid.smallCardWidth * 2,
+                              ),
+                          delegate: SliverChildBuilderDelegate(
+                            (_, index) => _list[index].widget,
+                            childCount: _list.length,
+                          ),
                         ),
-                      ),
+                ),
               ),
             ),
           ],

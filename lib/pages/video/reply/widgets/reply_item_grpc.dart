@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/desktop/desktop_tokens.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/emote_tooltip.dart';
@@ -97,25 +98,45 @@ class ReplyItemGrpc extends StatelessWidget {
   static bool enableWordRe = Pref.enableWordRe;
   static int? replyLengthLimit = Pref.replyLengthLimit;
 
+  /// 打开评论“更多”底部弹层（长按/右键/文本选择工具条共用入口）。
+  void _showReplyMenu(
+    BuildContext context, {
+    required ReplyInfo item,
+    required VoidCallback onDelete,
+    required bool isSubReply,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      useSafeArea: true,
+      enableDrag: !PlatformUtils.isDesktop,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxWidth: min(640, context.mediaQueryShortestSide),
+        // 桌面端补统一最大高度；移动端 double.infinity 即原「不限高」行为
+        maxHeight: PlatformUtils.isDesktop
+            ? DesktopTokens.sheetMaxHeight
+            : double.infinity,
+      ),
+      builder: (sheetContext) {
+        return morePanel(
+          context: sheetContext,
+          item: item,
+          onDelete: onDelete,
+          isSubReply: isSubReply,
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
 
-    void showMore() => showModalBottomSheet(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxWidth: min(640, context.mediaQueryShortestSide),
-      ),
-      builder: (context) {
-        return morePanel(
-          context: context,
-          item: replyItem,
-          onDelete: () => onDelete?.call(replyItem, null),
-          isSubReply: false,
-        );
-      },
+    void showMore() => _showReplyMenu(
+      context,
+      item: replyItem,
+      onDelete: () => onDelete?.call(replyItem, null),
+      isSubReply: false,
     );
 
     Widget child = Padding(
@@ -140,8 +161,11 @@ class ReplyItemGrpc extends StatelessWidget {
       type: MaterialType.transparency,
       child: InkWell(
         onTap: () => replyReply?.call(replyItem, null),
-        onLongPress: showMore,
-        onSecondaryTap: PlatformUtils.isMobile ? null : showMore,
+        // M8-19：桌面取消“长按弹窗”；右键交给可选中正文（原生复制菜单）。
+        onLongPress: PlatformUtils.isDesktop ? null : showMore,
+        onSecondaryTap: PlatformUtils.isMobile || PlatformUtils.isDesktop
+            ? null
+            : showMore,
         child: child,
       ),
     );
@@ -149,6 +173,8 @@ class ReplyItemGrpc extends StatelessWidget {
 
   Widget _buildHeader(BuildContext context, ColorScheme colorScheme) {
     final member = replyItem.member;
+    // 桌面播放器右栏：评论区普通文字与「数据」区域同一字号基准
+    final bool isSidePanel = PlatformUtils.isDesktop && !context.isPortrait;
     Widget header = GestureDetector(
       onTap: () {
         feedBack();
@@ -186,7 +212,8 @@ class ReplyItemGrpc extends StatelessWidget {
                           color: (member.vipStatus > 0 && member.vipType == 2)
                               ? colorScheme.vipColor
                               : colorScheme.outline,
-                          fontSize: 13,
+                          // 右栏：用户名与「数据」同号（移动端保持原有 13）
+                          fontSize: DesktopTokens.replyTextFs(isSidePanel, 13),
                         ),
                       ),
                     ),
@@ -228,7 +255,8 @@ class ReplyItemGrpc extends StatelessWidget {
                             )
                           : DateFormatUtils.dateFormat(replyItem.ctime.toInt()),
                       style: TextStyle(
-                        fontSize: 11,
+                        // 右栏：评论时间与「数据」同号（移动端保持原有 11）
+                        fontSize: DesktopTokens.replyTextFs(isSidePanel, 11),
                         color: colorScheme.outline,
                       ),
                     ),
@@ -236,7 +264,8 @@ class ReplyItemGrpc extends StatelessWidget {
                       Text(
                         ' • ${replyItem.replyControl.location}',
                         style: TextStyle(
-                          fontSize: 11,
+                          // 右栏：地区与「数据」同号（移动端保持原有 11）
+                          fontSize: DesktopTokens.replyTextFs(isSidePanel, 11),
                           color: colorScheme.outline,
                         ),
                       ),
@@ -294,9 +323,12 @@ class ReplyItemGrpc extends StatelessWidget {
   }
 
   Widget _buildVoteOption(
+    BuildContext context,
     ColorScheme colorScheme,
     ReplyControl_VoteOption voteOption,
   ) {
+    // 桌面播放器右栏：与「数据」同一字号基准
+    final bool isSidePanel = PlatformUtils.isDesktop && !context.isPortrait;
     return Text.rich(
       TextSpan(
         children: [
@@ -319,7 +351,8 @@ class ReplyItemGrpc extends StatelessWidget {
       ),
       style: TextStyle(
         height: 1.75,
-        fontSize: 12,
+        // 右栏：投票选项文字与「数据」同号（移动端保持原有 12）
+        fontSize: DesktopTokens.replyTextFs(isSidePanel, 12),
         color: colorScheme.onSurfaceVariant,
       ),
     );
@@ -328,7 +361,8 @@ class ReplyItemGrpc extends StatelessWidget {
   Widget _buildContent(BuildContext context, ColorScheme colorScheme) {
     final replyControl = replyItem.replyControl;
     final padding = EdgeInsets.only(left: replyLevel == 0 ? 6 : 45, right: 6);
-    return Column(
+    // 本条评论「自身内容」：头部 / 投票 / 正文 / 图片 / 操作栏。
+    final ownContent = Column(
       mainAxisSize: .min,
       crossAxisAlignment: .start,
       children: [
@@ -337,15 +371,17 @@ class ReplyItemGrpc extends StatelessWidget {
         if (replyControl.hasVoteOption())
           Padding(
             padding: padding,
-            child: _buildVoteOption(colorScheme, replyControl.voteOption),
+            child: _buildVoteOption(
+              context,
+              colorScheme,
+              replyControl.voteOption,
+            ),
           ),
-        Padding(
-          padding: padding,
-          child: TextMore.rich(
-            primary: colorScheme.primary,
-            style: const TextStyle(height: 1.75, fontSize: 14),
-            maxLines: replyLevel == 1 ? replyLengthLimit : null,
-            TextSpan(
+        // M8-19：桌面 → 原生可选中富文本（按住左键拖动框选任意连续文本，
+        // 松开右键出复制/全选，Ctrl+C 也可用；行内表情支持）。
+        Builder(
+          builder: (context) {
+            final replyTextSpan = TextSpan(
               children: [
                 if (replyControl.isUpTop) ...[
                   const WidgetSpan(
@@ -370,8 +406,35 @@ class ReplyItemGrpc extends StatelessWidget {
                   replyControl,
                 ),
               ],
-            ),
-          ),
+            );
+            return Padding(
+              padding: padding,
+              child: PlatformUtils.isDesktop
+                  ? SelectableText.rich(
+                      replyTextSpan,
+                      // 右栏：评论正文与「数据」同号（移动端保持原有 14）
+                      style: TextStyle(
+                        height: 1.75,
+                        fontSize: DesktopTokens.replyTextFs(
+                          PlatformUtils.isDesktop && !context.isPortrait,
+                          14,
+                        ),
+                      ),
+                    )
+                  : TextMore.rich(
+                      primary: colorScheme.primary,
+                      style: TextStyle(
+                        height: 1.75,
+                        fontSize: DesktopTokens.replyTextFs(
+                          PlatformUtils.isDesktop && !context.isPortrait,
+                          14,
+                        ),
+                      ),
+                      maxLines: replyLevel == 1 ? replyLengthLimit : null,
+                      replyTextSpan,
+                    ),
+            );
+          },
         ),
         if (replyItem.content.pictures.isNotEmpty) ...[
           Padding(
@@ -387,6 +450,9 @@ class ReplyItemGrpc extends StatelessWidget {
                   )
                   .toList(),
               onViewImage: onViewImage,
+              // 评论区专用：点击缩略图 → 当前页面临时预览层
+              // （10% 灰遮罩 + 约 50% 可视面积的等比图片），不推全局预览路由。
+              commentPreview: true,
             ),
           ),
           const SizedBox(height: 4),
@@ -395,6 +461,22 @@ class ReplyItemGrpc extends StatelessWidget {
           const SizedBox(height: 4),
           buttonAction(context, colorScheme, replyControl),
         ],
+      ],
+    );
+    return Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .start,
+      children: [
+        // M8-17/18：桌面悬停本条评论 → 右上浮出复制按钮。
+        // M8-20：触发区只覆盖上面的「自身内容」—— 楼中楼（二级评论）在下面
+        // 独立成块，悬停在楼中楼及其文字尾部空白上不再浮出父评论的复制按钮。
+        if (PlatformUtils.isDesktop)
+          _CommentHoverCopy(
+            message: replyItem.content.message,
+            child: ownContent,
+          )
+        else
+          ownContent,
         if (replyLevel == 1 && replyItem.count > Int64.ZERO) ...[
           Padding(
             padding: const EdgeInsets.only(top: 5, bottom: 12),
@@ -478,7 +560,12 @@ class ReplyItemGrpc extends StatelessWidget {
   ) {
     final textStyle = TextStyle(
       height: 1,
-      fontSize: 12,
+      // 右栏：操作栏文字（回复 / 查看对话 / 翻译 / 标签）与「数据」同号
+      // （移动端保持原有 12）
+      fontSize: DesktopTokens.replyTextFs(
+        PlatformUtils.isDesktop && !context.isPortrait,
+        12,
+      ),
       fontWeight: .normal,
       color: colorScheme.outline,
     );
@@ -568,6 +655,8 @@ class ReplyItemGrpc extends StatelessWidget {
   ) {
     final extraRow = replies.length < replyItem.count.toInt();
     final length = replies.length + (extraRow ? 1 : 0);
+    // 桌面播放器右栏：楼中楼（嵌套回复）文字与「数据」同一字号基准
+    final bool isSidePanel = PlatformUtils.isDesktop && !context.isPortrait;
     return Padding(
       padding: const .only(left: 42, right: 4),
       child: Material(
@@ -595,80 +684,79 @@ class ReplyItemGrpc extends StatelessWidget {
                     padding = const .fromLTRB(8, 4, 8, 4);
                   }
                 }
-                void showMore() => showModalBottomSheet(
-                  context: context,
-                  useSafeArea: true,
-                  isScrollControlled: true,
-                  constraints: BoxConstraints(
-                    maxWidth: min(640, context.mediaQueryShortestSide),
-                  ),
-                  builder: (context) {
-                    return morePanel(
-                      context: context,
-                      item: childReply,
-                      onDelete: () => onDelete?.call(replyItem, index),
-                      isSubReply: true,
-                    );
-                  },
+                void showMore() => _showReplyMenu(
+                  context,
+                  item: childReply,
+                  onDelete: () => onDelete?.call(replyItem, index),
+                  isSubReply: true,
                 );
                 return InkWell(
                   borderRadius: borderRadius,
                   onTap: () =>
                       replyReply?.call(replyItem, childReply.id.toInt()),
-                  onLongPress: showMore,
-                  onSecondaryTap: PlatformUtils.isMobile ? null : showMore,
+                  onLongPress: PlatformUtils.isDesktop ? null : showMore,
+                  onSecondaryTap:
+                      PlatformUtils.isMobile || PlatformUtils.isDesktop
+                      ? null
+                      : showMore,
                   child: Padding(
                     padding: padding,
-                    child: TextEllipsis.rich(
-                      style: TextStyle(
-                        height: 1.6,
-                        fontSize: 14,
-                        color: colorScheme.onSurface.withValues(alpha: 0.85),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 2,
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: childReply.member.name,
-                            style: TextStyle(color: colorScheme.primary),
-                            recognizer: NoDeadlineTapGestureRecognizer()
-                              ..onTap = () {
-                                feedBack();
-                                Get.toNamed(
-                                  '/member?mid=${childReply.member.mid}',
-                                );
-                              },
-                          ),
-                          if (childReply.mid == upMid) ...[
-                            const TextSpan(text: ' '),
-                            const WidgetSpan(
-                              alignment: .middle,
-                              child: PBadge(
-                                text: 'UP',
-                                size: .small,
-                                isStack: false,
-                                fontSize: 9,
-                                textScaleFactor: 1,
-                              ),
+                    child: Builder(
+                      builder: (context) {
+                        final childTextSpan = TextSpan(
+                          children: [
+                            TextSpan(
+                              text: childReply.member.name,
+                              style: TextStyle(color: colorScheme.primary),
+                              recognizer: NoDeadlineTapGestureRecognizer()
+                                ..onTap = () {
+                                  feedBack();
+                                  Get.toNamed(
+                                    '/member?mid=${childReply.member.mid}',
+                                  );
+                                },
                             ),
-                            const TextSpan(text: ' '),
+                            if (childReply.mid == upMid) ...[
+                              const TextSpan(text: ' '),
+                              const WidgetSpan(
+                                alignment: .middle,
+                                child: PBadge(
+                                  text: 'UP',
+                                  size: .small,
+                                  isStack: false,
+                                  fontSize: 9,
+                                  textScaleFactor: 1,
+                                ),
+                              ),
+                              const TextSpan(text: ' '),
+                            ],
+                            if (childReply.root == childReply.parent)
+                              const TextSpan(text: ': ')
+                            else if (childReply.mid != upMid)
+                              const TextSpan(text: ' '),
+                            _buildMessage(
+                              context,
+                              colorScheme,
+                              childReply.content,
+                              childReply.replyControl,
+                            ),
                           ],
-                          TextSpan(
-                            text: childReply.root == childReply.parent
-                                ? ': '
-                                : childReply.mid == upMid
-                                ? ''
-                                : ' ',
+                        );
+                        // M8-21：楼中楼（二级评论）及其文字尾部空白区域不适用于
+                        // 「可选中复制」，一律用普通文本渲染，不参与选中/复制。
+                        return TextEllipsis.rich(
+                          style: TextStyle(
+                            height: 1.6,
+                            // 右栏：楼中楼正文（含用户名）与「数据」同号
+                            // （移动端保持原有 14）
+                            fontSize: DesktopTokens.replyTextFs(isSidePanel, 14),
+                            color: colorScheme.onSurface.withValues(alpha: 0.85),
                           ),
-                          _buildMessage(
-                            context,
-                            colorScheme,
-                            childReply.content,
-                            childReply.replyControl,
-                          ),
-                        ],
-                      ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 2,
+                          childTextSpan,
+                        );
+                      },
                     ),
                   ),
                 );
@@ -685,7 +773,10 @@ class ReplyItemGrpc extends StatelessWidget {
                       : const .fromLTRB(8, 5, 8, 8),
                   child: Text.rich(
                     TextSpan(
-                      style: const TextStyle(fontSize: 12),
+                      // 右栏：「共 x 条回复」与「数据」同号（移动端保持原有 12）
+                      style: TextStyle(
+                        fontSize: DesktopTokens.replyTextFs(isSidePanel, 12),
+                      ),
                       children: [
                         if (replyItem.replyControl.upReply)
                           TextSpan(
@@ -1229,6 +1320,72 @@ class ReplyItemGrpc extends StatelessWidget {
               minLeadingWidth: 0,
               leading: const Icon(CustomIcons.shield_reply, size: 19),
               title: Text('检查评论', style: style),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// M8-17/18：桌面评论行悬浮工具：悬停显示复制入口。
+/// M8-20：按需求移除「自由复制（框选部分文本）」入口 —— 桌面正文本身可框选，
+/// 不再提供这个多余的触发入口。
+class _CommentHoverCopy extends StatefulWidget {
+  const _CommentHoverCopy({required this.message, required this.child});
+
+  final String message;
+  final Widget child;
+
+  @override
+  State<_CommentHoverCopy> createState() => _CommentHoverCopyState();
+}
+
+class _CommentHoverCopyState extends State<_CommentHoverCopy> {
+  bool _hover = false;
+
+  void _copy() {
+    Utils.copyText(widget.message);
+    setState(() => _hover = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = ColorScheme.of(context);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          widget.child,
+          if (_hover)
+            Positioned(
+              top: 6,
+              right: 10,
+              child: Material(
+                color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.92),
+                borderRadius: const BorderRadius.all(Radius.circular(6)),
+                clipBehavior: Clip.antiAlias,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Tooltip(
+                      message: '复制评论',
+                      child: InkWell(
+                        onTap: _copy,
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            Icons.copy,
+                            size: 15,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),

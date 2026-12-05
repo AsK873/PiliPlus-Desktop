@@ -347,10 +347,10 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
               style: FilledButton.styleFrom(
                 backgroundColor: memberInfoModel.isFollowed == true
                     ? colorScheme.onInverseSurface
-                    : null,
+                    : colorScheme.secondaryContainer,
                 foregroundColor: memberInfoModel.isFollowed == true
                     ? colorScheme.outline
-                    : null,
+                    : colorScheme.onSecondaryContainer,
                 padding: EdgeInsets.zero,
                 tapTargetSize: .shrinkWrap,
                 visualDensity: const VisualDensity(vertical: -2),

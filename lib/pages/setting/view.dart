@@ -1,3 +1,6 @@
+import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/desktop/desktop_list_tile.dart';
+import 'package:PiliPlus/common/widgets/desktop/desktop_section.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -10,7 +13,10 @@ import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/pages/webdav/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
+import 'package:PiliPlus/utils/extension/context_ext.dart';
 import 'package:PiliPlus/utils/extension/size_ext.dart';
+import 'package:PiliPlus/utils/extension/widget_ext.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -74,6 +80,11 @@ class _SettingPageState extends State<SettingPage> {
       icon: Icon(Icons.extension_outlined),
     ),
     _SettingsModel(
+      type: SettingType.shieldSetting,
+      subtitle: '屏蔽 @ 评论',
+      icon: Icon(Icons.block_outlined),
+    ),
+    _SettingsModel(
       type: SettingType.webdavSetting,
       icon: Icon(MdiIcons.databaseCogOutline),
     ),
@@ -88,7 +99,9 @@ class _SettingPageState extends State<SettingPage> {
     super.didChangeDependencies();
 
     theme = Theme.of(context);
-    _isPortrait = MediaQuery.sizeOf(context).isPortrait;
+    // 桌面端粘滞：始终保持主从布局，不因窗口变竖退回移动端单列
+    _isPortrait =
+        !context.isDesktopLayout && MediaQuery.sizeOf(context).isPortrait;
   }
 
   @override
@@ -97,41 +110,50 @@ class _SettingPageState extends State<SettingPage> {
       appBar: AppBar(
         title: _isPortrait ? const Text('设置') : Text(_type.title),
       ),
-      body: ViewSafeArea(
-        child: _isPortrait
-            ? _buildList(theme)
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 4,
-                    child: _buildList(theme),
-                  ),
-                  VerticalDivider(
-                    width: 1,
-                    color: theme.colorScheme.outline.withValues(alpha: 0.1),
-                  ),
-                  Expanded(
-                    flex: 6,
-                    child: switch (_type) {
-                      .privacySetting ||
-                      .recommendSetting ||
-                      .videoSetting ||
-                      .playSetting ||
-                      .styleSetting ||
-                      .extraSetting => CommonSetting(
-                        settingType: _type,
-                        showAppBar: false,
+      body:
+          ViewSafeArea(
+            child: _isPortrait
+                ? _buildList(theme)
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 4,
+                        child: _buildList(theme),
                       ),
-                      .webdavSetting => const WebDavSettingPage(
-                        showAppBar: false,
+                      VerticalDivider(
+                        width: 1,
+                        color: theme.colorScheme.outline.withValues(alpha: 0.1),
                       ),
-                      .about => const AboutPage(showAppBar: false),
-                    },
+                      Expanded(
+                        flex: 6,
+                        child: switch (_type) {
+                          .privacySetting ||
+                          .recommendSetting ||
+                          .videoSetting ||
+                          .playSetting ||
+                          .styleSetting ||
+                          .extraSetting ||
+                          .shieldSetting => CommonSetting(
+                            settingType: _type,
+                            showAppBar: false,
+                          ),
+                          .webdavSetting => const WebDavSettingPage(
+                            showAppBar: false,
+                          ),
+                          .about => const AboutPage(showAppBar: false),
+                        },
+                      ),
+                    ],
                   ),
-                ],
-              ),
-      ),
+            // 桌面端内容限宽居中（1480 = [Style.contentMaxWidth]，与首页/历史/
+            // 稍后/收藏/订阅/私信同一唯一来源）；非桌面（含宽屏平板）保持原
+            // 1280，移动端不受本轮影响。
+          ).constraintWidth(
+            constraints: BoxConstraints(
+              maxWidth: PlatformUtils.isDesktop ? Style.contentMaxWidth : 1280,
+            ),
+          ),
     );
   }
 
@@ -150,7 +172,8 @@ class _SettingPageState extends State<SettingPage> {
           .videoSetting ||
           .playSetting ||
           .styleSetting ||
-          .extraSetting => CommonSetting(settingType: type),
+          .extraSetting ||
+          .shieldSetting => CommonSetting(settingType: type),
           .webdavSetting => const WebDavSettingPage(),
           .about => const AboutPage(),
         },
@@ -171,6 +194,17 @@ class _SettingPageState extends State<SettingPage> {
 
   Widget _buildList(ThemeData theme) {
     final padding = MediaQuery.viewPaddingOf(context);
+    // 桌面主从分支：左列整列收进一张 Fluent 分组卡片（DesktopSection +
+    // DesktopCard + DesktopListTile），移动端单列仍走原 ListTile 写法。
+    if (!_isPortrait) {
+      return ListView(
+        padding: EdgeInsets.only(bottom: padding.bottom + 100),
+        children: [
+          _buildSearchItem(theme),
+          DesktopSection(children: _buildDesktopRows(theme)),
+        ],
+      );
+    }
     TextStyle titleStyle = theme.textTheme.titleMedium!;
     TextStyle subTitleStyle = theme.textTheme.labelMedium!.copyWith(
       color: theme.colorScheme.outline,
@@ -214,6 +248,43 @@ class _SettingPageState extends State<SettingPage> {
         ),
       ],
     );
+  }
+
+  /// 桌面左列分组卡片的行列表（8 行）：
+  /// 带副标题的设置项 height 64（保住双行信息），无副标题的 3 行用默认 48。
+  List<Widget> _buildDesktopRows(ThemeData theme) {
+    final selectedType = _type;
+    return [
+      for (final item in _items.take(_items.length - 1))
+        DesktopListTile(
+          height: item.subtitle == null ? null : 64,
+          leading: item.icon,
+          title: Text(item.type.title),
+          subtitle: item.subtitle == null ? null : Text(item.subtitle!),
+          selected: item.type == selectedType,
+          onTap: () => _toPage(item.type),
+        ),
+      DesktopListTile(
+        leading: const Icon(Icons.switch_account_outlined),
+        title: const Text('切换账号'),
+        onTap: () => LoginPageController.switchAccountDialog(context),
+      ),
+      Obx(
+        () => _noAccount.value
+            ? const SizedBox.shrink()
+            : DesktopListTile(
+                leading: const Icon(Icons.logout_outlined),
+                title: const Text('退出登录'),
+                onTap: () => _logoutDialog(context),
+              ),
+      ),
+      DesktopListTile(
+        leading: _items.last.icon,
+        title: Text(_items.last.type.title),
+        selected: _items.last.type == selectedType,
+        onTap: () => _toPage(_items.last.type),
+      ),
+    ];
   }
 
   Future<void> _removeAccounts(Set<LoginAccount> accounts) async {

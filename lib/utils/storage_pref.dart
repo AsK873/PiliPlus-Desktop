@@ -17,6 +17,7 @@ import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models/common/super_chat_type.dart';
 import 'package:PiliPlus/models/common/super_resolution_type.dart';
+import 'package:PiliPlus/models/common/theme/dark_theme_color.dart';
 import 'package:PiliPlus/models/common/theme/theme_type.dart';
 import 'package:PiliPlus/models/common/video/audio_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
@@ -186,8 +187,14 @@ abstract final class Pref {
   static double get smallCardWidth =>
       _setting.get(SettingBoxKey.smallCardWidth, defaultValue: 240.0);
 
+  /// 主页信息流卡片宽度目标（= 桌面端网格列宽上限）。
+  ///
+  /// 取 206 而非 240：最大化时正文限宽 [Style.contentMaxWidth] = 1480，
+  /// 240 会排成 6 列 × 240 —— 已有卡片从窗口态（client 1084 ⇒ 4 列 × 205.5）
+  /// 突增到 240（+17%），视觉上即“缩略图被百分比放大”；206 则排成
+  /// 7 列 × 204.6，与窗口态列宽基本一致，扩展空间由**新增列**承担。
   static double get recommendCardWidth =>
-      _setting.get(SettingBoxKey.recommendCardWidth, defaultValue: 240.0);
+      _setting.get(SettingBoxKey.recommendCardWidth, defaultValue: 206.0);
 
   static UpPanelPosition get upPanelPosition =>
       UpPanelPosition.values[_setting.get(
@@ -263,9 +270,7 @@ abstract final class Pref {
 
   static String get hardwareDecoding => _setting.get(
     SettingBoxKey.hardwareDecoding,
-    defaultValue: Platform.isAndroid
-        ? HwDecType.androidDefault
-        : HwDecType.auto.hwdec,
+    defaultValue: HwDecType.kHwdec,
   );
 
   static String get videoSync =>
@@ -503,6 +508,9 @@ abstract final class Pref {
   static bool get showSeekPreview =>
       _setting.get(SettingBoxKey.showSeekPreview, defaultValue: true);
 
+  static bool get cachePlayInfo =>
+      _setting.get(SettingBoxKey.cachePlayInfo, defaultValue: true);
+
   static bool get showDmChart =>
       _setting.get(SettingBoxKey.showDmChart, defaultValue: false);
 
@@ -522,11 +530,29 @@ abstract final class Pref {
   static bool get isPureBlackTheme =>
       _setting.get(SettingBoxKey.isPureBlackTheme, defaultValue: false);
 
+  /// 桌面端深色模式背景配色；默认使用新全局色彩规范
+  static DarkThemeColor get darkThemeColor {
+    final index = _setting.get(
+      SettingBoxKey.darkThemeColor,
+      defaultValue: DarkThemeColor.standard.index,
+    );
+    if (index is! int || index < 0 || index >= DarkThemeColor.values.length) {
+      return DarkThemeColor.standard;
+    }
+    return DarkThemeColor.values[index];
+  }
+
   static bool get antiGoodsDyn =>
       _setting.get(SettingBoxKey.antiGoodsDyn, defaultValue: false);
 
   static bool get antiGoodsReply =>
       _setting.get(SettingBoxKey.antiGoodsReply, defaultValue: false);
+
+  static bool get blockAtOnlyReply =>
+      _setting.get(SettingBoxKey.blockAtOnlyReply, defaultValue: false);
+
+  static int? get blockReplyAtCount =>
+      _setting.get(SettingBoxKey.blockReplyAtCount);
 
   static bool get expandDynLivePanel =>
       _setting.get(SettingBoxKey.expandDynLivePanel, defaultValue: false);
@@ -949,6 +975,15 @@ abstract final class Pref {
     defaultValue: kFullScreenSCWidth,
   );
 
+  static bool get enableFullScreenSC =>
+      _setting.get(SettingBoxKey.enableFullScreenSC, defaultValue: true);
+
+  static double get fullScreenSCOpacity =>
+      _setting.get(SettingBoxKey.fullScreenSCOpacity, defaultValue: 1.0);
+
+  static double get fullScreenSCScale =>
+      _setting.get(SettingBoxKey.fullScreenSCScale, defaultValue: 1.0);
+
   static bool get minimizeOnExit =>
       _setting.get(SettingBoxKey.minimizeOnExit, defaultValue: true);
 
@@ -972,6 +1007,10 @@ abstract final class Pref {
 
   static bool get showWindowTitleBar =>
       _setting.get(SettingBoxKey.showWindowTitleBar, defaultValue: true);
+
+  /// PiP 是否锁定视频宽高比（默认开启：与既有等比缩放行为一致）。
+  static bool get pipLockAspectRatio =>
+      _setting.get(SettingBoxKey.pipLockAspectRatio, defaultValue: true);
 
   static double get desktopVolume =>
       _setting.get(SettingBoxKey.desktopVolume, defaultValue: 1.0);
@@ -997,6 +1036,8 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.setSystemBrightness, defaultValue: false);
 
   static String? get downloadPath => _setting.get(SettingBoxKey.downloadPath);
+
+  static String? get imageSavePath => _setting.get(SettingBoxKey.imageSavePath);
 
   static String? get liveCdnUrl => _setting.get(SettingBoxKey.liveCdnUrl);
 

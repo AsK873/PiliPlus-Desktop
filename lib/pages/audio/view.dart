@@ -3,6 +3,7 @@ import 'dart:math' show min;
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/widgets/desktop/desktop_tokens.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -34,6 +35,7 @@ import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/common/widgets/image_viewer/desktop_image_preview.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -204,9 +206,14 @@ class _AudioPageState extends State<AudioPage> {
       showModalBottomSheet(
         context: context,
         useSafeArea: true,
+        enableDrag: !PlatformUtils.isDesktop,
         isScrollControlled: true,
         constraints: BoxConstraints(
           maxWidth: min(640, context.mediaQueryShortestSide),
+          // 桌面端补统一最大高度；移动端 double.infinity 即原「不限高」行为
+          maxHeight: PlatformUtils.isDesktop
+              ? DesktopTokens.sheetMaxHeight
+              : double.infinity,
         ),
         builder: (context) {
           final colorScheme = ColorScheme.of(context);
@@ -453,9 +460,14 @@ class _AudioPageState extends State<AudioPage> {
     showModalBottomSheet(
       context: context,
       useSafeArea: true,
+      enableDrag: !PlatformUtils.isDesktop,
       isScrollControlled: true,
       constraints: BoxConstraints(
         maxWidth: min(640, context.mediaQueryShortestSide),
+        // 桌面端补统一最大高度；移动端 double.infinity 即原「不限高」行为
+        maxHeight: PlatformUtils.isDesktop
+            ? DesktopTokens.sheetMaxHeight
+            : double.infinity,
       ),
       builder: (context) {
         final colorScheme = ColorScheme.of(context);
@@ -585,9 +597,14 @@ class _AudioPageState extends State<AudioPage> {
     showModalBottomSheet(
       context: context,
       useSafeArea: true,
+      enableDrag: !PlatformUtils.isDesktop,
       isScrollControlled: true,
       constraints: BoxConstraints(
         maxWidth: min(640, context.mediaQueryShortestSide),
+        // 桌面端补统一最大高度；移动端 double.infinity 即原「不限高」行为
+        maxHeight: PlatformUtils.isDesktop
+            ? DesktopTokens.sheetMaxHeight
+            : double.infinity,
       ),
       builder: (context) {
         final colorScheme = ColorScheme.of(context);
@@ -695,23 +712,35 @@ class _AudioPageState extends State<AudioPage> {
             ),
           ),
           Obx(
-            () => ActionItem(
-              animation: _controller.tripleAnimation,
-              icon: const Icon(FontAwesomeIcons.star),
-              selectIcon: const Icon(
-                FontAwesomeIcons.solidStar,
-              ),
-              onTap: () => _controller.showFavBottomSheet(context),
-              onLongPress: () => _controller.showFavBottomSheet(
-                context,
-                isLongPress: true,
-              ),
-              selectStatus: _controller.hasFav.value,
-              semanticsLabel: '收藏',
-              text: NumUtils.numFormat(
-                audioItem.stat.favourite,
-              ),
-            ),
+            () {
+              // 响应式状态必须在 Obx 回调内读取（否则 Obx 追踪不到依赖会报
+              // "improper use of a GetX"）；Builder 仅用于取按钮自身的
+              // BuildContext 作为桌面端 Popover 的定位锚点。
+              final hasFav = _controller.hasFav.value;
+              return Builder(
+                builder: (btnContext) => ActionItem(
+                  animation: _controller.tripleAnimation,
+                  icon: const Icon(FontAwesomeIcons.star),
+                  selectIcon: const Icon(
+                    FontAwesomeIcons.solidStar,
+                  ),
+                  // 短按：开启快速收藏时收藏至默认夹，否则打开收藏夹 Popover
+                  onTap: () => _controller.showFavBottomSheet(btnContext),
+                  // 长按：仅在开启「快速收藏」时绑定（打开收藏夹 Popover）
+                  onLongPress: _controller.enableQuickFav
+                      ? () => _controller.showFavBottomSheet(
+                          btnContext,
+                          isLongPress: true,
+                        )
+                      : null,
+                  selectStatus: hasFav,
+                  semanticsLabel: '收藏',
+                  text: NumUtils.numFormat(
+                    audioItem.stat.favourite,
+                  ),
+                ),
+              );
+            },
           ),
           ActionItem(
             icon: const Icon(FontAwesomeIcons.comment),
@@ -765,7 +794,7 @@ class _AudioPageState extends State<AudioPage> {
   void _onSeek(int milliseconds) {
     _controller
       ..isDragging = false
-      ..player?.seek(Duration(milliseconds: milliseconds));
+      ..onSeek(Duration(milliseconds: milliseconds));
   }
 
   Widget _buildProgressBar(ColorScheme colorScheme) {
@@ -920,9 +949,27 @@ class _AudioPageState extends State<AudioPage> {
                   children: [
                     Center(
                       child: GestureDetector(
-                        onTap: () => PageUtils.imageView(
-                          imgList: [SourceModel(url: cover)],
-                        ),
+                        onTap: () async {
+                          if (PlatformUtils.isDesktop) {
+                            final image = await resolveDesktopPreviewImageSize(
+                              context,
+                              DesktopPreviewImage(url: cover),
+                            );
+                            if (!context.mounted) return;
+                            showDesktopImagePreview(
+                              context,
+                              images: [image],
+                              options: DesktopPreviewOptions(
+                                host: DesktopPreviewHost.heroRoute,
+                                heroTags: [cover],
+                              ),
+                            );
+                            return;
+                          }
+                          PageUtils.imageView(
+                            imgList: [SourceModel(url: cover)],
+                          );
+                        },
                         child: fromHero(
                           tag: cover,
                           child: NetworkImgLayer(

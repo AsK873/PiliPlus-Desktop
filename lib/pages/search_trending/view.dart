@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -97,9 +98,9 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
                       ),
                     ),
                   ),
-                  backgroundColor: theme.colorScheme.surface.withValues(
-                    alpha: scrollRatio,
-                  ),
+                  backgroundColor: AppThemeColors.layerOf(
+                    theme.colorScheme,
+                  ).withValues(alpha: scrollRatio),
                   foregroundColor: flag ? null : Colors.white,
                   systemOverlayStyle: flag
                       ? null

@@ -5,21 +5,30 @@ import 'dart:io' show Directory, File;
 import 'package:PiliPlus/grpc/dm.dart';
 import 'package:PiliPlus/http/download.dart';
 import 'package:PiliPlus/http/init.dart';
+import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/http/video.dart';
+import 'package:PiliPlus/models/common/video/audio_quality.dart';
 import 'package:PiliPlus/models/common/video/video_quality.dart';
 import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliPlus/models_new/download/bili_download_media_file_info.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/episode.dart' as pgc;
-import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
-import 'package:PiliPlus/models_new/video/video_detail/data.dart';
-import 'package:PiliPlus/models_new/video/video_detail/episode.dart' as ugc;
-import 'package:PiliPlus/models_new/video/video_detail/page.dart';
-import 'package:PiliPlus/services/download/download_manager.dart';
+import 'package:PiliPlus/models_new/video/video_play_info/subtitle.dart';
+import 'package:PiliPlus/models_new/video/video_play_info/view_point.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/danmaku_utils.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/subtitle_utils.dart';
+import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
+import 'package:PiliPlus/models_new/video/video_detail/data.dart';
+import 'package:PiliPlus/models_new/video/video_detail/episode.dart' as ugc;
+import 'package:PiliPlus/models_new/video/video_detail/page.dart';
+import 'package:PiliPlus/services/download/download_manager.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -32,6 +41,13 @@ class DownloadService extends GetxService {
   static const _entryFile = 'entry.json';
   static const _indexFile = 'index.json';
   static const _maxDanmakuConcurrency = 4;
+
+  var cachePlayInfo = Pref.cachePlayInfo;
+
+  void toggleCachePlayInfo() {
+    cachePlayInfo = !cachePlayInfo;
+    GStorage.setting.put(SettingBoxKey.cachePlayInfo, cachePlayInfo);
+  }
 
   final _lock = Lock();
 
@@ -92,9 +108,13 @@ class DownloadService extends GetxService {
         if (entryFile.existsSync()) {
           try {
             final entryJson = await entryFile.readAsString();
-            final entry = BiliDownloadEntryInfo.fromJson(jsonDecode(entryJson))
+            final entryDirPath = entryDir.path;
+            final entry = BiliDownloadEntryInfo.fromJson(
+              jsonDecode(entryJson),
+              entryDirPath,
+            )
               ..pageDirPath = pageDir.path
-              ..entryDirPath = entryDir.path;
+              ..entryDirPath = entryDirPath;
             if (entry.isCompleted) {
               result.add(entry);
             } else {
@@ -112,8 +132,9 @@ class DownloadService extends GetxService {
     Part page,
     VideoDetailData? videoDetail,
     ugc.EpisodeItem? videoArc,
-    VideoQuality videoQuality,
-  ) {
+    VideoQuality videoQuality, {
+    AudioQuality? audioQuality,
+  }) {
     final cid = page.cid!;
     if (downloadList.indexWhere((e) => e.cid == cid) != -1) {
       return;
@@ -146,6 +167,7 @@ class DownloadService extends GetxService {
       typeTag: videoQuality.code.toString(),
       cover: (videoDetail?.pic ?? videoArc!.cover!).http2https,
       preferedVideoQuality: videoQuality.code,
+      preferedAudioQuality: audioQuality?.code,
       qualityPithyDescription: videoQuality.desc,
       guessedTotalBytes: 0,
       totalTimeMilli: (page.duration ?? 0) * 1000,
@@ -172,8 +194,9 @@ class DownloadService extends GetxService {
     int index,
     PgcInfoModel pgcItem,
     pgc.EpisodeItem episode,
-    VideoQuality quality,
-  ) {
+    VideoQuality quality, {
+    AudioQuality? audioQuality,
+  }) {
     final cid = episode.cid!;
     if (downloadList.indexWhere((e) => e.cid == cid) != -1) {
       return;
@@ -214,6 +237,7 @@ class DownloadService extends GetxService {
       typeTag: quality.code.toString(),
       cover: episode.cover!,
       preferedVideoQuality: quality.code,
+      preferedAudioQuality: audioQuality?.code,
       qualityPithyDescription: quality.desc,
       guessedTotalBytes: 0,
       totalTimeMilli:
@@ -369,6 +393,230 @@ class DownloadService extends GetxService {
     }
   }
 
+  /// 下载条目的 playInfo 参数。PGC 没有 pageData，但仍有 source/ep，
+  /// 不能再以 pageData == null 提前跳过。
+  @visibleForTesting
+  static ({String bvid, int cid, String? seasonId, int? epId})
+  updatePlayInfoParams(BiliDownloadEntryInfo entry) {
+    return (
+      bvid: entry.bvid,
+      cid: entry.pageData?.cid ?? entry.cid,
+      seasonId: entry.seasonId,
+      epId: entry.ep?.episodeId,
+    );
+  }
+
+  /// 主源字幕为空且 aid 有效时才走 gRPC；登录状态不影响该策略。
+  @visibleForTesting
+  static bool shouldUseGrpcSubtitleFallback(
+    List<Subtitle>? mainSubtitles,
+    int aid,
+  ) =>
+      (mainSubtitles == null || mainSubtitles.isEmpty) && aid != 0;
+
+  /// 只有非空的新分段才覆盖旧值，失败/空数据不破坏已有缓存。
+  @visibleForTesting
+  static List<ViewPoint>? mergeViewPoints(
+    List<ViewPoint>? existing,
+    List<ViewPoint>? incoming,
+  ) =>
+      incoming != null && incoming.isNotEmpty ? incoming : existing;
+
+  /// 字幕轨道稳定键：id + 语言 + 类型，避免同 id 不同语言/轨道误匹配。
+  @visibleForTesting
+  static String subtitleCacheKey(Subtitle subtitle) =>
+      '${subtitle.id ?? ''}\u0001${subtitle.lan.trim()}\u0001'
+      '${subtitle.type ?? ''}';
+
+  /// 合并本次下载成功的字幕与旧缓存。
+  ///
+  /// - 源为空或全部失败：保留旧缓存；
+  /// - 全部成功：按源顺序使用新下载项；
+  /// - 部分成功：成功项替换同键旧项，失败项回退到旧缓存；
+  /// - 源中已不存在的旧轨道不保留，避免陈旧项累积。
+  @visibleForTesting
+  static List<Subtitle> mergeDownloadedSubtitles({
+    required List<Subtitle> source,
+    required List<LocalSubtitle> downloaded,
+    required List<Subtitle>? cached,
+  }) {
+    if (source.isEmpty || downloaded.isEmpty) {
+      return cached ?? const <Subtitle>[];
+    }
+
+    final downloadedByKey = <String, LocalSubtitle>{};
+    for (final sub in downloaded) {
+      downloadedByKey.putIfAbsent(subtitleCacheKey(sub), () => sub);
+    }
+
+    final allDownloaded =
+        downloadedByKey.length == source.length &&
+        source.every(
+          (sub) => downloadedByKey.containsKey(subtitleCacheKey(sub)),
+        );
+    if (allDownloaded) {
+      return [
+        for (final sub in source) downloadedByKey[subtitleCacheKey(sub)]!,
+      ];
+    }
+
+    final cachedByKey = <String, LocalSubtitle>{};
+    for (final sub in cached?.whereType<LocalSubtitle>() ??
+        const <LocalSubtitle>[]) {
+      cachedByKey.putIfAbsent(subtitleCacheKey(sub), () => sub);
+    }
+
+    final merged = <Subtitle>[];
+    final seen = <String>{};
+    for (final sub in source) {
+      final key = subtitleCacheKey(sub);
+      if (!seen.add(key)) continue;
+      final item = downloadedByKey[key] ?? cachedByKey[key];
+      if (item != null) merged.add(item);
+    }
+    return merged;
+  }
+
+  Future<bool> updatePlayInfo(BiliDownloadEntryInfo entry) async {
+    try {
+      final params = updatePlayInfoParams(entry);
+      final res = await VideoHttp.playInfo(
+        bvid: params.bvid,
+        cid: params.cid,
+        seasonId: params.seasonId,
+        epId: params.epId,
+      );
+      if (res case Success(:final response)) {
+        bool needsUpdate = false;
+
+        final viewPoints = mergeViewPoints(
+          entry.viewPoints,
+          response.viewPoints,
+        );
+        if (!identical(viewPoints, entry.viewPoints)) {
+          entry.viewPoints = viewPoints;
+          needsUpdate = true;
+        }
+
+        final mainSubtitles = response.subtitle?.subtitles;
+        final subtitles = shouldUseGrpcSubtitleFallback(
+          mainSubtitles,
+          entry.avid,
+        )
+            ? DmGrpc.dmViewToSubtitle(
+                (await DmGrpc.dmView(entry.avid, params.cid)).dataOrNull,
+              )
+            : mainSubtitles;
+
+        if (subtitles != null && subtitles.isNotEmpty) {
+          final local = <LocalSubtitle>[];
+          for (final sub in subtitles) {
+            if (await _downloadSubtitle(entry, sub)) {
+              local.add(sub.toLocal(entry.entryDirPath));
+            }
+          }
+          final merged = mergeDownloadedSubtitles(
+            source: subtitles,
+            downloaded: local,
+            cached: entry.subtitles,
+          );
+          if ((merged.isNotEmpty || entry.subtitles != null) &&
+              !identical(merged, entry.subtitles)) {
+            entry.subtitles = merged;
+            needsUpdate = true;
+          }
+        }
+
+        if (needsUpdate) {
+          await _updateBiliDownloadEntryJson(entry);
+        }
+
+        return true;
+      }
+      return false;
+    } catch (e, s) {
+      if (kDebugMode) debugPrint('$e\n\n$s');
+      return false;
+    }
+  }
+
+  Future<bool> _downloadSubtitle(
+    BiliDownloadEntryInfo entry,
+    Subtitle sub,
+  ) async {
+    try {
+      final url = sub.subtitleUrl;
+      if (url == null || url.isEmpty || sub.id == null) return false;
+      final bytes = await SubtitleUtils.getSubtitle(url);
+      if (bytes == null) return false;
+      final file = File(sub.toPath(entry.entryDirPath));
+      if (!file.existsSync()) await file.create(recursive: true);
+      await file.writeAsBytes(bytes);
+      return true;
+    } catch (e, s) {
+      if (kDebugMode) debugPrint('$e\n\n$s');
+      return false;
+    }
+  }
+
+  Future<bool> updateVolume(BiliDownloadEntryInfo entry) {
+    if (entry.pageData != null) {
+      return updateUgcVolume(entry);
+    } else {
+      return updatePgcVolume(entry);
+    }
+  }
+
+  Future<bool> updateUgcVolume(BiliDownloadEntryInfo entry) async {
+    assert(entry.ep == null);
+    final res = await VideoHttp.videoUrl(
+      avid: entry.avid,
+      bvid: entry.bvid,
+      cid: entry.cid,
+      qn: entry.preferedVideoQuality,
+      tryLook: false,
+      videoType: .ugc,
+      voiceBalance: true,
+    );
+    if (res case Success(:final response)) {
+      final volume = response.volume;
+      if (volume != null) {
+        entry.volume = volume;
+        await _updateBiliDownloadEntryJson(entry);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  Future<bool> updatePgcVolume(BiliDownloadEntryInfo entry) async {
+    final ep = entry.ep;
+    if (ep == null) return false;
+    final res = await VideoHttp.videoUrl(
+      avid: entry.avid,
+      bvid: entry.bvid,
+      cid: entry.cid,
+      qn: entry.preferedVideoQuality,
+      seasonId: entry.seasonId,
+      epid: ep.episodeId,
+      tryLook: false,
+      videoType: switch (ep.from) {
+        'pugv' => .pugv,
+        _ => .pgc,
+      },
+      voiceBalance: true,
+    );
+    if (res case Success(:final response)) {
+      final volume = response.volume;
+      if (volume != null) {
+        entry.volume = volume;
+        await _updateBiliDownloadEntryJson(entry);
+      }
+      return true;
+    }
+    return false;
+  }
+
   Future<void> _startDownload(BiliDownloadEntryInfo entry) async {
     try {
       if (!await downloadDanmaku(entry: entry)) {
@@ -383,6 +631,9 @@ class DownloadService extends GetxService {
         source: entry.source,
         pageData: entry.pageData,
       );
+      if (entry.volume != null) {
+        await _updateBiliDownloadEntryJson(entry);
+      }
 
       final videoDir = Directory(path.join(entry.entryDirPath, entry.typeTag));
       if (!videoDir.existsSync()) {
@@ -394,6 +645,9 @@ class DownloadService extends GetxService {
         mediaJsonFile.writeAsString(jsonEncode(mediaFileInfo.toJson())),
         _downloadCover(entry: entry),
       ]);
+      if (cachePlayInfo) {
+        await updatePlayInfo(entry);
+      }
 
       if (curDownload.value?.cid != entry.cid) {
         return;

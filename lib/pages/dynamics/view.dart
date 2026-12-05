@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/dynamics_create/view.dart';
 import 'package:PiliPlus/pages/dynamics_tab/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
+import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide DraggableScrollableSheet;
 
@@ -180,10 +181,16 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                 isScrollable: true,
                 tabAlignment: .start,
                 dividerColor: Colors.transparent,
-                labelColor: colorScheme.primary,
-                indicatorColor: colorScheme.primary,
+                labelColor: ThemeUtils.useNeutralDesktopChrome(colorScheme.brightness)
+                    ? colorScheme.onSurface
+                    : colorScheme.primary,
+                indicatorColor: ThemeUtils.useNeutralDesktopChrome(colorScheme.brightness)
+                    ? colorScheme.onSurface
+                    : colorScheme.primary,
                 controller: _dynamicsController.tabController,
-                unselectedLabelColor: colorScheme.onSurface,
+                unselectedLabelColor: ThemeUtils.useNeutralDesktopChrome(colorScheme.brightness)
+                    ? colorScheme.onSurfaceVariant
+                    : colorScheme.onSurface,
                 labelStyle:
                     TabBarTheme.of(context).labelStyle
                         ?.copyWith(fontSize: 13) ??

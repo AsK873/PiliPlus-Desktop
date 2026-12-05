@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -39,8 +40,12 @@ class _FavArticlePageState extends State<FavArticlePage>
               top: 7,
               bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
             ),
-            sliver: Obx(
-              () => _buildBody(_favArticleController.loadingState.value),
+            // 与首页网格一致：卡片网格不限宽、列数按可用宽度动态决定
+            sliver: desktopLimitSliver(
+              Obx(
+                () => _buildBody(_favArticleController.loadingState.value),
+              ),
+              maxWidth: double.infinity,
             ),
           ),
         ],
@@ -60,13 +65,16 @@ class _FavArticlePageState extends State<FavArticlePage>
                     _favArticleController.onLoadMore();
                   }
                   final item = response[index];
-                  return FavArticleItem(
-                    item: item,
-                    onDelete: () => showConfirmDialog(
-                      context: context,
-                      title: const Text('确定取消收藏？'),
-                      onConfirm: () =>
-                          _favArticleController.onRemove(index, item.opusId!),
+                  // gridDelegate.scaled = 卡片文字随本列实际列宽同比（非桌面端原样返回）
+                  return gridDelegate.scaled(
+                    FavArticleItem(
+                      item: item,
+                      onDelete: () => showConfirmDialog(
+                        context: context,
+                        title: const Text('确定取消收藏？'),
+                        onConfirm: () =>
+                            _favArticleController.onRemove(index, item.opusId!),
+                      ),
                     ),
                   );
                 },

@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show tabBarScrollPhysics;
 import 'package:PiliPlus/common/widgets/selection_text.dart';
@@ -10,6 +11,7 @@ import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/pgc_review/view.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,7 +53,7 @@ class _IntroDetailState extends State<PgcIntroPanel>
   @override
   Widget buildPage(ThemeData theme) {
     return Material(
-      color: theme.colorScheme.surface,
+      color: AppThemeColors.layerOf(theme.colorScheme),
       child: Column(
         children: [
           Row(
@@ -201,7 +203,9 @@ class _IntroDetailState extends State<PgcIntroPanel>
                       '/searchResult',
                       parameters: {'keyword': tagName},
                     ),
-                    onLongPress: Utils.copyText,
+                    onLongPress: PlatformUtils.isMobile
+                        ? Utils.copyText
+                        : null,
                   ),
                 )
                 .toList(),

@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/player_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 class AppBarAni extends StatelessWidget {
@@ -40,11 +41,7 @@ class AppBarAni extends StatelessWidget {
   static const _bottomDecoration = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: <Color>[
-      Colors.transparent,
-      Color(0xBF000000),
-    ],
-    tileMode: TileMode.mirror,
+    colors: PlayerColors.bottomGradient,
   );
 
   @override

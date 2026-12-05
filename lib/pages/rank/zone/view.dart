@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_h.dart';
@@ -46,7 +47,11 @@ class _ZonePageState extends State<ZonePage>
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.only(top: 7, bottom: 100),
-            sliver: Obx(() => _buildBody(controller.loadingState.value)),
+            // 与首页网格一致：卡片网格不限宽、列数按可用宽度动态决定
+            sliver: desktopLimitSliver(
+              Obx(() => _buildBody(controller.loadingState.value)),
+              maxWidth: double.infinity,
+            ),
           ),
         ],
       ),
@@ -63,14 +68,23 @@ class _ZonePageState extends State<ZonePage>
                 itemBuilder: (context, index) {
                   final item = response[index];
                   if (item is HotVideoItemModel) {
-                    return VideoCardH(
-                      videoItem: item,
-                      onRemove: () => controller.loadingState
-                        ..value.data!.removeAt(index)
-                        ..refresh(),
+                    // gridDelegate.scaled = 卡片文字随本列实际列宽同比（非桌面端原样返回）
+                    return gridDelegate.scaled(
+                      desktopCard(
+                        VideoCardH(
+                          videoItem: item,
+                          onRemove: () => controller.loadingState
+                            ..value.data!.removeAt(index)
+                            ..refresh(),
+                        ),
+                        prefetchBvid: item.bvid,
+                      ),
                     );
                   }
-                  return PgcRankItem(item: item);
+                  // gridDelegate.scaled = 卡片文字随本列实际列宽同比（非桌面端原样返回）
+                  return gridDelegate.scaled(
+                    desktopCard(PgcRankItem(item: item)),
+                  );
                 },
                 itemCount: response.length,
               )

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
+import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -146,42 +147,51 @@ class _DownloadDetailPageState extends State<DownloadDetailPage>
           body: CustomScrollView(
             slivers: [
               ViewSliverSafeArea(
-                sliver: Obx(() {
-                  if (_downloadItems.isNotEmpty) {
-                    return SliverGrid.builder(
-                      gridDelegate: gridDelegate,
-                      itemBuilder: (context, index) {
-                        final entry = _downloadItems[index];
-                        return DetailItem(
-                          entry: entry,
-                          progress: widget.progress,
-                          downloadService: _downloadService,
-                          showTitle: false,
-                          onDelete: () async {
-                            if (_downloadItems.length == 1) {
-                              await _closeSub();
-                              await _downloadService.deletePage(
-                                pageDirPath: entry.pageDirPath,
-                              );
-                              if (mounted) {
-                                Get.back();
-                              }
-                            } else {
-                              _downloadService.deleteDownload(
-                                entry: entry,
-                                removeList: true,
-                              );
-                            }
-                            GStorage.watchProgress.delete(entry.cid.toString());
-                          },
-                          controller: this,
-                        );
-                      },
-                      itemCount: _downloadItems.length,
-                    );
-                  }
-                  return const HttpError();
-                }),
+                // 与首页网格一致：卡片网格不限宽、列数按可用宽度动态决定
+                sliver: desktopLimitSliver(
+                  Obx(() {
+                    if (_downloadItems.isNotEmpty) {
+                      return SliverGrid.builder(
+                        gridDelegate: gridDelegate,
+                        itemBuilder: (context, index) {
+                          final entry = _downloadItems[index];
+                          // gridDelegate.scaled = 卡片文字随本列实际列宽同比（非桌面端原样返回）
+                          return gridDelegate.scaled(
+                            DetailItem(
+                              entry: entry,
+                              progress: widget.progress,
+                              downloadService: _downloadService,
+                              showTitle: false,
+                              onDelete: () async {
+                                if (_downloadItems.length == 1) {
+                                  await _closeSub();
+                                  await _downloadService.deletePage(
+                                    pageDirPath: entry.pageDirPath,
+                                  );
+                                  if (mounted) {
+                                    Get.back();
+                                  }
+                                } else {
+                                  _downloadService.deleteDownload(
+                                    entry: entry,
+                                    removeList: true,
+                                  );
+                                }
+                                GStorage.watchProgress.delete(
+                                  entry.cid.toString(),
+                                );
+                              },
+                              controller: this,
+                            ),
+                          );
+                        },
+                        itemCount: _downloadItems.length,
+                      );
+                    }
+                    return const HttpError();
+                  }),
+                  maxWidth: double.infinity,
+                ),
               ),
             ],
           ),

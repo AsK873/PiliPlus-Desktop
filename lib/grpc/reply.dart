@@ -9,6 +9,8 @@ import 'package:fixnum/fixnum.dart';
 
 abstract final class ReplyGrpc {
   static bool antiGoodsReply = Pref.antiGoodsReply;
+  static bool blockAtOnlyReply = Pref.blockAtOnlyReply;
+  static int? blockReplyAtCount = Pref.blockReplyAtCount;
   static RegExp replyRegExp = RegExp(
     Pref.banWordForReply,
     caseSensitive: false,
@@ -36,8 +38,73 @@ abstract final class ReplyGrpc {
         reply.content.message.contains(Constants.goodsUrlPrefix);
   }
 
+  static bool _blockAtOnlyReply(ReplyInfo reply) {
+    if (!blockAtOnlyReply) return false;
+
+    final content = reply.content;
+    final atNameToMid = content.atNameToMid;
+    if (atNameToMid.isEmpty) return false;
+    if (content.emotes.isNotEmpty || content.pictures.isNotEmpty) return false;
+
+    final message = content.message;
+    int start = 0;
+    if (reply.root != reply.parent) {
+      int? colon;
+      for (int i = 0; i < message.length; i++) {
+        if (message.codeUnitAt(i) == 0x3A /* `:` */) {
+          colon = i;
+          break;
+        }
+      }
+      if (colon == null) return false;
+      start = colon + 1;
+    }
+
+    bool hasAt = false;
+    bool hasValidAt = false;
+    final codeUnits = <int>[];
+
+    bool flushAt() {
+      if (codeUnits.isEmpty) return false;
+      final name = String.fromCharCodes(codeUnits);
+      codeUnits.clear();
+      return atNameToMid.containsKey(name);
+    }
+
+    for (int i = start; i < message.length; i++) {
+      final codeUnit = message.codeUnitAt(i);
+      switch (codeUnit) {
+        case 0x40: // `@`
+          if (hasAt && !flushAt()) return false;
+          hasAt = true;
+        case 0x20: // ` `
+        case 0xA: // `\n`
+          if (hasAt) {
+            if (!flushAt()) return false;
+            hasAt = false;
+            hasValidAt = true;
+          }
+        default:
+          if (!hasAt) return false;
+          codeUnits.add(codeUnit);
+      }
+    }
+    if (hasAt) {
+      if (!flushAt()) return false;
+      hasValidAt = true;
+    }
+    return hasValidAt;
+  }
+
+  static bool _blockReplyAtCount(ReplyInfo reply) {
+    return blockReplyAtCount != null &&
+        reply.content.atNameToMid.length >= blockReplyAtCount!;
+  }
+
   static bool needRemoveGrpc(ReplyInfo reply) {
-    return (enableFilter && replyRegExp.hasMatch(reply.content.message)) ||
+    return _blockReplyAtCount(reply) ||
+        _blockAtOnlyReply(reply) ||
+        (enableFilter && replyRegExp.hasMatch(reply.content.message)) ||
         (antiGoodsReply && needRemoveGoodGrpc(reply));
   }
 
@@ -65,8 +132,13 @@ abstract final class ReplyGrpc {
     );
     if (res case Success(:final response)) {
       // keyword filter
-      if (response.hasUpTop() && needRemoveGrpc(response.upTop)) {
-        response.clearUpTop();
+      if (response.hasUpTop()) {
+        final topReply = response.upTop;
+        if (needRemoveGrpc(topReply)) {
+          response.clearUpTop();
+        } else {
+          topReply.replies.removeWhere(needRemoveGrpc);
+        }
       }
 
       if (response.replies.isNotEmpty) {

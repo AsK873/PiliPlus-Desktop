@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/skeleton/msg_feed_top.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -62,8 +63,11 @@ class _LikeMePageState extends State<LikeMePage> {
               padding: EdgeInsets.only(
                 bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
               ),
-              sliver: Obx(
-                () => _buildBody(theme, _likeMeController.loadingState.value),
+              // 桌面端内容限宽居中（默认 1480 = Style.contentMaxWidth）
+              sliver: desktopLimitSliver(
+                Obx(
+                  () => _buildBody(theme, _likeMeController.loadingState.value),
+                ),
               ),
             ),
           ],
@@ -167,11 +171,14 @@ class _LikeMePageState extends State<LikeMePage> {
     final firstUser = item.users!.first;
     Widget avatar;
     if (item.users!.length == 1) {
-      avatar = NetworkImgLayer(
-        width: 45,
-        height: 45,
-        type: ImageType.avatar,
-        src: firstUser.avatar,
+      avatar = GestureDetector(
+        onTap: () => Get.toNamed('/member?mid=${firstUser.mid}'),
+        child: NetworkImgLayer(
+          width: 45,
+          height: 45,
+          type: ImageType.avatar,
+          src: firstUser.avatar,
+        ),
       );
     } else {
       avatar = SizedBox(
@@ -262,7 +269,7 @@ class _LikeMePageState extends State<LikeMePage> {
         }
         PiliScheme.routePushFromUrl(nativeUri);
       },
-      onLongPress: onLongPress,
+      onLongPress: PlatformUtils.isMobile ? onLongPress : null,
       onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
       leading: avatar,
       title: Text.rich(

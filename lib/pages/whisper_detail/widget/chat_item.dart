@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/constants.dart';
@@ -21,6 +22,8 @@ import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/common/widgets/image_viewer/desktop_image_preview.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -42,7 +45,10 @@ class ChatItem extends StatelessWidget {
 
   final Msg item;
   final List<EmotionInfo>? eInfos;
-  final VoidCallback onLongPress;
+
+  /// 长按回调（**仅触屏生效**：桌面端长按 = 无动作，由 [onSecondaryTapUp] 的
+  /// 右键菜单承担同一套操作）。由调用方按 `PlatformUtils.isMobile` 传入。
+  final VoidCallback? onLongPress;
   final GestureTapUpCallback? onSecondaryTapUp;
   final bool isOwner;
 
@@ -339,7 +345,7 @@ class ChatItem extends StatelessWidget {
                           cid: cid,
                           cover: i['cover_url'],
                           dimension: res!.dimension,
-                          title: res.title,
+                          // title: res.title,
                         );
                       }
                     } catch (err) {
@@ -433,7 +439,7 @@ class ChatItem extends StatelessWidget {
                       cid: cid,
                       cover: content['cover'],
                       dimension: res!.dimension,
-                      title: res.title,
+                      // title: res.title,
                     );
                   }
                 } catch (err) {
@@ -483,7 +489,7 @@ class ChatItem extends StatelessWidget {
                       margin: const .fromLTRB(12, 0, 12, 8),
                       padding: const .symmetric(horizontal: 11, vertical: 3.5),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.surface,
+                        color: AppThemeColors.layerOf(theme.colorScheme),
                         borderRadius: const .all(.circular(6)),
                       ),
                       child: msgTypeText_1(
@@ -537,7 +543,7 @@ class ChatItem extends StatelessWidget {
               cid: cid,
               cover: content['thumb'],
               dimension: res!.dimension,
-              title: res.title,
+              // title: res.title,
             );
           }
         };
@@ -640,7 +646,26 @@ class ChatItem extends StatelessWidget {
       );
     }
     return GestureDetector(
-      onTap: () => PageUtils.imageView(imgList: [SourceModel(url: url)]),
+      onTap: () {
+        if (PlatformUtils.isDesktop) {
+          showDesktopImagePreview(
+            Get.context!,
+            images: [
+              DesktopPreviewImage(
+                url: url,
+                width: imgWidth.toInt(),
+                height: imgHeight.toInt(),
+              ),
+            ],
+            options: DesktopPreviewOptions(
+              host: DesktopPreviewHost.heroRoute,
+              heroTags: [url],
+            ),
+          );
+          return;
+        }
+        PageUtils.imageView(imgList: [SourceModel(url: url)]);
+      },
       child: child,
     );
   }

@@ -169,6 +169,7 @@ class PgcIntroController extends CommonIntroController {
                   context: context,
                   isScrollControlled: true,
                   useSafeArea: true,
+                  enableDrag: !PlatformUtils.isDesktop,
                   builder: (context) => RepostPanel(
                     rid: epId,
                     /*
@@ -369,8 +370,6 @@ class PgcIntroController extends CommonIntroController {
       if (nextIndex >= episodes.length) {
         if (playRepeat == PlayRepeat.listCycle) {
           nextIndex = 0;
-        } else if (playRepeat == PlayRepeat.autoPlayRelated) {
-          return false;
         } else {
           return false;
         }

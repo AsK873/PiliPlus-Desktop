@@ -2,6 +2,7 @@ import 'dart:async' show Timer;
 import 'dart:convert' show jsonDecode;
 
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
@@ -386,7 +387,7 @@ class _ReportCard extends StatelessWidget {
         Container(
           padding: const .all(12),
           decoration: BoxDecoration(
-            color: colorScheme.surface,
+            color: AppThemeColors.layerOf(colorScheme),
             borderRadius: const .all(.circular(8)),
             border: .all(color: colorScheme.outline.withValues(alpha: 0.5)),
           ),
@@ -413,7 +414,7 @@ class _ReportCard extends StatelessWidget {
           Container(
             padding: const .all(12),
             decoration: BoxDecoration(
-              color: colorScheme.surface,
+              color: AppThemeColors.layerOf(colorScheme),
               borderRadius: const .all(.circular(8)),
               border: .all(color: colorScheme.outline.withValues(alpha: 0.5)),
             ),

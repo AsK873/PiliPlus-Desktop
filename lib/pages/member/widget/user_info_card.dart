@@ -1,7 +1,9 @@
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/avatars.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
+import 'package:PiliPlus/common/widgets/image_viewer/desktop_image_preview.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show tabBarScrollPhysics;
@@ -279,7 +281,7 @@ class UserInfoCard extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: .circle,
-                    color: colorScheme.surface,
+                    color: AppThemeColors.layerOf(colorScheme),
                   ),
                   child: card.officialVerify?.type == 0
                       ? const Icon(
@@ -459,9 +461,16 @@ class UserInfoCard extends StatelessWidget {
               onPressed: !isOwner && relation == -1 ? null : onFollow,
               style: ButtonStyle(
                 padding: const WidgetStatePropertyAll(.zero),
-                backgroundColor: relation != 0
-                    ? WidgetStatePropertyAll(colorScheme.onInverseSurface)
-                    : null,
+                backgroundColor: WidgetStatePropertyAll(
+                  relation != 0
+                      ? colorScheme.onInverseSurface
+                      : colorScheme.secondaryContainer,
+                ),
+                foregroundColor: WidgetStatePropertyAll(
+                  relation != 0
+                      ? colorScheme.outline
+                      : colorScheme.onSecondaryContainer,
+                ),
                 tapTargetSize: .padded,
                 visualDensity: const VisualDensity(vertical: -1.8),
               ),
@@ -622,11 +631,36 @@ class UserInfoCard extends StatelessWidget {
     final memCacheWidth = width.cacheSize(context);
     return GestureDetector(
       behavior: .opaque,
-      onTap: () => PageUtils.imageView(
-        initialPage: controller.page?.round() ?? 0,
-        imgList: imgUrls.map((e) => SourceModel(url: e.fullCover)).toList(),
-        onPageChanged: controller.jumpToPage,
-      ),
+      onTap: () async {
+        if (PlatformUtils.isDesktop) {
+          final tags = imgUrls.map((e) => e.fullCover).toList();
+          final images = await Future.wait(
+            tags.map(
+              (url) => resolveDesktopPreviewImageSize(
+                context,
+                DesktopPreviewImage(url: url),
+              ),
+            ),
+          );
+          if (!context.mounted) return;
+          showDesktopImagePreview(
+            context,
+            images: images,
+            initialIndex: controller.page?.round() ?? 0,
+            options: DesktopPreviewOptions(
+              host: DesktopPreviewHost.heroRoute,
+              heroTags: tags.toSet().length == tags.length ? tags : null,
+              onPageChanged: controller.jumpToPage,
+            ),
+          );
+          return;
+        }
+        PageUtils.imageView(
+          initialPage: controller.page?.round() ?? 0,
+          imgList: imgUrls.map((e) => SourceModel(url: e.fullCover)).toList(),
+          onPageChanged: controller.jumpToPage,
+        );
+      },
       child: Stack(
         clipBehavior: .none,
         children: [
@@ -693,7 +727,25 @@ class UserInfoCard extends StatelessWidget {
     final img = fullCover ?? imgUrl;
     return GestureDetector(
       behavior: .opaque,
-      onTap: () => PageUtils.imageView(imgList: [SourceModel(url: img)]),
+      onTap: () async {
+        if (PlatformUtils.isDesktop) {
+          final image = await resolveDesktopPreviewImageSize(
+            context,
+            DesktopPreviewImage(url: img),
+          );
+          if (!context.mounted) return;
+          showDesktopImagePreview(
+            context,
+            images: [image],
+            options: DesktopPreviewOptions(
+              host: DesktopPreviewHost.heroRoute,
+              heroTags: [img],
+            ),
+          );
+          return;
+        }
+        PageUtils.imageView(imgList: [SourceModel(url: img)]);
+      },
       child: fromHero(
         tag: img,
         child: CachedNetworkImage(

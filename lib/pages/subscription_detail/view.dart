@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -8,6 +9,7 @@ import 'package:PiliPlus/pages/subscription_detail/controller.dart';
 import 'package:PiliPlus/pages/subscription_detail/widget/sub_video_card.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,7 +66,9 @@ class _SubDetailPageState extends State<SubDetailPage> with GridMixin {
                 top: 7,
                 left: padding.left,
                 right: padding.right,
-                bottom: padding.bottom + 100,
+                bottom: PlatformUtils.isDesktop
+                    ? 24
+                    : padding.bottom + 100,
               ),
               sliver: Obx(
                 () => _buildBody(_subDetailController.loadingState.value),
@@ -81,17 +85,26 @@ class _SubDetailPageState extends State<SubDetailPage> with GridMixin {
       Loading() => gridSkeleton,
       Success(:final response) =>
         response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    _subDetailController.onLoadMore();
-                  }
-                  return SubVideoCardH(
-                    videoItem: response[index],
-                  );
-                },
-                itemCount: response.length,
+            // 与首页网格一致：卡片网格不限宽、列数按可用宽度动态决定
+            ? desktopLimitSliver(
+                SliverGrid.builder(
+                  gridDelegate: gridDelegate,
+                  itemBuilder: (context, index) {
+                    if (index == response.length - 1) {
+                      _subDetailController.onLoadMore();
+                    }
+                    // gridDelegate.scaled = 卡片文字随本列实际列宽同比（非桌面端原样返回）
+                    return gridDelegate.scaled(
+                      desktopCard(
+                        SubVideoCardH(
+                          videoItem: response[index],
+                        ),
+                      ),
+                    );
+                  },
+                  itemCount: response.length,
+                ),
+                maxWidth: double.infinity,
               )
             : HttpError(onReload: _subDetailController.onReload),
       Error(:final errMsg) => HttpError(

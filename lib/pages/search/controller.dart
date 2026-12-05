@@ -10,6 +10,7 @@ import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
+import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:get/get.dart';
@@ -127,6 +128,7 @@ class SSearchController extends GetxController
     if (searchSuggestion) {
       subInit();
       searchSuggestList = <SearchSuggestItem>[].obs;
+      if (text != null) onValueChanged(text);
     }
 
     if (enableSearchRcmd) {
@@ -189,18 +191,23 @@ class SSearchController extends GetxController
       '/searchResult',
       parameters: {'tag': tag, 'keyword': text},
       arguments: {'initIndex': initIndex, 'fromSearch': true},
-    )?.whenComplete(searchFocusNode.requestFocus);
+    )?.then((val) {
+      searchFocusNode.requestFocus();
+      if (val is bool && val) {
+        onValueChanged(text);
+      }
+    });
   }
 
   Future<void> queryRecommendList() async {
     recommendData.value = await SearchHttp.searchRecommend();
   }
 
-  void onClickKeyword(String keyword) {
+  void onClickKeyword(String keyword, {bool clearSuggest = true}) {
     controller.text = keyword;
     validateUid();
 
-    if (searchSuggestion) searchSuggestList.clear();
+    if (searchSuggestion && clearSuggest) searchSuggestList.clear();
     submit();
   }
 
@@ -217,6 +224,22 @@ class SSearchController extends GetxController
   void onLongSelect(String word) {
     historyList.remove(word);
     GStorage.historyWord.put('cacheList', historyList);
+  }
+
+  void onSecondaryTapHistory(String word, Offset position) {
+    final context = Get.context;
+    if (context == null) return;
+    showMenu(
+      context: context,
+      position: PageUtils.menuPosition(position),
+      items: [
+        PopupMenuItem(
+          height: 42,
+          onTap: () => onLongSelect(word),
+          child: const Text('删除该记录', style: TextStyle(fontSize: 14)),
+        ),
+      ],
+    );
   }
 
   void onClearHistory() {

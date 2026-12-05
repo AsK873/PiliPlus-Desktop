@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:PiliPlus/models/common/theme/dark_theme_color.dart';
 import 'package:PiliPlus/models/model_owner.dart';
 import 'package:PiliPlus/models/user/danmaku_rule_adapter.dart';
 import 'package:PiliPlus/models/user/info.dart';
@@ -10,6 +11,7 @@ import 'package:PiliPlus/utils/accounts/account_type_adapter.dart';
 import 'package:PiliPlus/utils/accounts/cookie_jar_adapter.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/set_int_adapter.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:hive_ce/hive.dart';
@@ -64,6 +66,8 @@ abstract final class GStorage {
       ).then((res) => watchProgress = res),
     ]);
 
+    _migrateDarkThemeColor();
+
     if (Pref.saveReply) {
       reply = await Hive.openBox<Uint8List>(
         'reply',
@@ -74,6 +78,19 @@ abstract final class GStorage {
       );
     } else {
       reply = null;
+    }
+  }
+
+  /// 旧版本「深灰色」索引 0 现在是「标准」，无需迁移；
+  /// 旧版本曾把「标准」保存为索引 2，需要回落到标准索引 0。
+  static void _migrateDarkThemeColor() {
+    final value = setting.get(SettingBoxKey.darkThemeColor);
+    if (value is int &&
+        (value < 0 || value >= DarkThemeColor.values.length)) {
+      setting.put(
+        SettingBoxKey.darkThemeColor,
+        DarkThemeColor.standard.index,
+      );
     }
   }
 

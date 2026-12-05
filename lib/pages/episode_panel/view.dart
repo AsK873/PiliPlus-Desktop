@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/playlist_colors.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
@@ -30,11 +31,9 @@ import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:PiliPlus/utils/utils.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
-import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 class EpisodePanel extends CommonSlidePage {
@@ -51,14 +50,18 @@ class EpisodePanel extends CommonSlidePage {
     required this.cid,
     required this.cover,
     this.showTitle = true,
+    this.showPlaylistBackground = false,
     required this.list,
     this.seasonId,
+    this.headerTitle,
+    this.enableNestedPages = false,
     this.initialTabIndex = 0,
     this.isSupportReverse,
     this.isReversed,
     this.onReverse,
     required this.onChangeEpisode,
     this.onClose,
+    this.bottomPadding,
   }) : assert(type == EpisodeType.pgc || ugcIntroController != null);
 
   final UgcIntroController? ugcIntroController;
@@ -71,14 +74,71 @@ class EpisodePanel extends CommonSlidePage {
   final int cid;
   final String? cover;
   final bool showTitle;
+
+  /// 无标题的嵌入式列表是否仍绘制播放列表背景（桌面右栏使用）
+  final bool showPlaylistBackground;
   final List list;
   final int? seasonId;
+
+  /// 播放列表标题；仅当前视频能可靠匹配到合集时由桌面右栏传入。
+  final String? headerTitle;
+
+  /// 是否在条目下渲染嵌套分 P（仅「合集 + 分 P」同时存在时开启）。
+  final bool enableNestedPages;
+
   final int initialTabIndex;
   final bool? isSupportReverse;
   final bool? isReversed;
   final Future<bool> Function(ugc.BaseEpisodeItem) onChangeEpisode;
   final VoidCallback? onReverse;
   final VoidCallback? onClose;
+
+  /// 列表底部留白；为空时沿用弹层口径（viewPadding.bottom + 100）。
+  /// 右栏内嵌的「固定高度播放列表」用它收紧留白，避免小视口被底部空白占满。
+  final double? bottomPadding;
+
+  /// 工具栏高度；桌面折叠态直接沿用该值，避免 45 两处硬编码不一致。
+  static const double toolbarHeight = 45;
+
+  /// 首次初始化列表的滚动位置：
+  /// - 有滚动记忆时，记忆优先；
+  /// - 首次打开且当前项有效时定位当前项；
+  /// - 无有效当前项时保持 0。
+  @visibleForTesting
+  static double resolveInitialItemScrollOffset({
+    required double? rememberedOffset,
+    required bool isInitialTab,
+    required int currentIndex,
+    required double currentItemOffset,
+  }) {
+    if (rememberedOffset != null) return rememberedOffset;
+    if (isInitialTab && currentIndex > 0) return currentItemOffset;
+    return 0;
+  }
+
+  /// 播放列表条目**标题**的视觉规格（单一来源）。
+  ///
+  /// 桌面右栏「相关推荐」的视频标题直接复用本规格，保证两者字号 / 字体 /
+  /// 行高 / 字距完全一致；不再单独定义另一套字号。
+  static TextStyle? itemTitleStyle(
+    ThemeData theme, {
+    bool isCurrentIndex = false,
+    Color? highlightColor,
+  }) => TextStyle(
+    fontSize: theme.textTheme.bodyMedium!.fontSize,
+    height: 1.42,
+    letterSpacing: 0.3,
+    fontWeight: isCurrentIndex ? FontWeight.bold : null,
+    color: isCurrentIndex ? highlightColor : null,
+  );
+
+  /// 播放列表条目**次级信息**（日期 / 数据）的视觉规格（单一来源）。
+  static TextStyle? itemMetaStyle(ThemeData theme) => TextStyle(
+    fontSize: 12,
+    height: 1,
+    color: theme.colorScheme.outline,
+    overflow: TextOverflow.clip,
+  );
 
   @override
   State<EpisodePanel> createState() => _EpisodePanelState();
@@ -106,53 +166,45 @@ class _EpisodePanelState extends State<EpisodePanel>
 
   late final List<bool> _isReversed;
   late final List<ScrollController> _itemScrollController;
+  static final Map<String, double> _scrollMemory = <String, double>{};
+  static final Map<String, int> _tabMemory = <String, int>{};
+
+  String get _panelMemoryKey =>
+      '${widget.heroTag}|${widget.type.name}|${widget.bvid}|'
+      '${widget.seasonId ?? 0}|${widget.list.length}';
+
+  String _scrollMemoryKey(int tabIndex) => '$_panelMemoryKey|$tabIndex';
+
+  void _rememberScrollOffsets() {
+    for (var i = 0; i < _itemScrollController.length; i++) {
+      final controller = _itemScrollController[i];
+      if (controller.hasClients) {
+        _scrollMemory[_scrollMemoryKey(i)] = controller.offset;
+      }
+    }
+  }
 
   // fav
   Rx<LoadingState<bool>>? _favState;
 
   void listener() {
     _currentTabIndex.value = _tabController.index;
+    _tabMemory[_panelMemoryKey] = _tabController.index;
   }
 
   @override
   void didUpdateWidget(EpisodePanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (showTitle) {
-      return;
-    }
-
-    @pragma('vm:notify-debugger-on-exception')
-    void jumpToCurrent() {
-      final newItemIndex = _findCurrentItemIndex;
-      if (_currentItemIndex != newItemIndex) {
-        _currentItemIndex = newItemIndex;
-        try {
-          _itemScrollController[_currentTabIndex.value].jumpTo(
-            _calcItemOffset(newItemIndex),
-          );
-        } catch (e, s) {
-          Utils.reportError(e, s);
-        }
-      }
-    }
-
-    // jump to current
-    if (_currentTabIndex.value != widget.initialTabIndex) {
-      _tabController.animateTo(
-        widget.initialTabIndex,
-        duration: const Duration(milliseconds: 200),
-      );
-      Future.delayed(const Duration(milliseconds: 300), jumpToCurrent);
-    } else {
-      jumpToCurrent();
-    }
+    // 只同步当前播放项，用于高亮/序号；不再因播放项、布局或重建自动滚动。
+    _currentItemIndex = _findCurrentItemIndex;
   }
 
   @override
   void initState() {
     super.initState();
+    final initialTab = _tabMemory[_panelMemoryKey] ?? widget.initialTabIndex;
     _tabController = TabController(
-      initialIndex: widget.initialTabIndex,
+      initialIndex: initialTab,
       length: widget.list.length,
       vsync: this,
     )..addListener(listener);
@@ -160,13 +212,19 @@ class _EpisodePanelState extends State<EpisodePanel>
     _currentItemIndex = _findCurrentItemIndex;
     _itemScrollController = List.generate(
       widget.list.length,
-      (i) => ScrollController(
-        initialScrollOffset: i == widget.initialTabIndex
-            ? _currentItemIndex == 0
-                  ? 0
-                  : _calcItemOffset(_currentItemIndex)
-            : 0,
-      ),
+      (i) {
+        final remembered = _scrollMemory[_scrollMemoryKey(i)];
+        return ScrollController(
+          initialScrollOffset: EpisodePanel.resolveInitialItemScrollOffset(
+            rememberedOffset: remembered,
+            isInitialTab: i == initialTab,
+            currentIndex: _currentItemIndex,
+            currentItemOffset: _currentItemIndex > 0
+                ? _calcItemOffset(_currentItemIndex)
+                : 0,
+          ),
+        );
+      },
       growable: false,
     );
     _isReversed = List.filled(widget.list.length, false);
@@ -194,7 +252,14 @@ class _EpisodePanelState extends State<EpisodePanel>
   }
 
   @override
+  void deactivate() {
+    _rememberScrollOffsets();
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
+    _rememberScrollOffsets();
     _tabController
       ..removeListener(listener)
       ..dispose();
@@ -210,9 +275,14 @@ class _EpisodePanelState extends State<EpisodePanel>
 
   @override
   Widget buildPage(ThemeData theme) {
+    final usePlaylistBackground = showTitle || widget.showPlaylistBackground;
     return Material(
-      color: showTitle ? theme.colorScheme.surface : null,
-      type: showTitle ? MaterialType.canvas : MaterialType.transparency,
+      color: usePlaylistBackground
+          ? PlaylistColors.of(theme.colorScheme)
+          : null,
+      type: usePlaylistBackground
+          ? MaterialType.canvas
+          : MaterialType.transparency,
       child: Column(
         children: [
           _buildToolbar(theme),
@@ -225,7 +295,9 @@ class _EpisodePanelState extends State<EpisodePanel>
               dividerHeight: 1,
               dividerColor: theme.dividerColor.withValues(alpha: 0.1),
             ),
-          Expanded(child: enableSlide ? slideList(theme) : buildList(theme)),
+          Expanded(
+            child: enableSlide ? slideList(theme) : buildList(theme),
+          ),
         ],
       ),
     );
@@ -252,20 +324,19 @@ class _EpisodePanelState extends State<EpisodePanel>
   }
 
   double _calcItemOffset(int index) {
-    if (showTitle) {
-      final episodes = _getCurrEpisodes;
-      double offset = 0;
-      for (var i = 0; i < index; i++) {
-        offset += _calcItemHeight(episodes[i]);
-      }
-      return offset + 7;
-    } else {
-      return index * 112 + 7;
+    final episodes = _getCurrEpisodes;
+    double offset = 0;
+    for (var i = 0; i < index; i++) {
+      offset += _calcItemHeight(episodes[i]);
     }
+    return offset + 7;
   }
 
   double _calcItemHeight(ugc.BaseEpisodeItem episode) {
-    if (episode is ugc.EpisodeItem && episode.pages!.length > 1) {
+    if ((showTitle || widget.enableNestedPages) &&
+        episode is ugc.EpisodeItem &&
+        (episode.pages?.length ?? 0) > 1 &&
+        (episode.bvid?.isNotEmpty == true || episode.aid != null)) {
       return 167; // 110 + 2 + 10 + 45
     }
     return 112;
@@ -277,6 +348,7 @@ class _EpisodePanelState extends State<EpisodePanel>
     List<ugc.BaseEpisodeItem> episodes,
   ) {
     final isCurrTab = tabIndex == widget.initialTabIndex;
+    final showNestedPages = showTitle || widget.enableNestedPages;
     return KeepAliveWrapper(
       child: CustomScrollView(
         reverse: _isReversed[tabIndex],
@@ -286,9 +358,10 @@ class _EpisodePanelState extends State<EpisodePanel>
           SliverPadding(
             padding: EdgeInsets.only(
               top: 7,
-              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+              bottom: widget.bottomPadding ??
+                  MediaQuery.viewPaddingOf(context).bottom + 100,
             ),
-            sliver: showTitle
+            sliver: showNestedPages
                 ? SliverVariedExtentList.builder(
                     itemCount: episodes.length,
                     itemBuilder: (context, index) {
@@ -296,6 +369,7 @@ class _EpisodePanelState extends State<EpisodePanel>
                       final isCurrItem = isCurrTab
                           ? index == _currentItemIndex
                           : false;
+                      final isCurrentEpisode = isCurrTab && isCurrItem;
                       Widget episodeItem = _buildEpisodeItem(
                         theme: theme,
                         episode: episode,
@@ -304,7 +378,9 @@ class _EpisodePanelState extends State<EpisodePanel>
                         isCurrentIndex: isCurrItem,
                       );
                       if (episode is ugc.EpisodeItem &&
-                          episode.pages!.length > 1) {
+                          (episode.pages?.length ?? 0) > 1 &&
+                          (episode.bvid?.isNotEmpty == true ||
+                              episode.aid != null)) {
                         return Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -317,9 +393,14 @@ class _EpisodePanelState extends State<EpisodePanel>
                               ), // 10
                               child: PagesPanel(
                                 // 45
-                                list: isCurrTab && isCurrItem
-                                    ? null
-                                    : episode.pages,
+                                key: ValueKey(
+                                  '$index:${episode.cid}:$isCurrentEpisode',
+                                ),
+                                list: episode.pages,
+                                currentCid: isCurrentEpisode
+                                    ? widget.ugcIntroController?.cid.value
+                                    : null,
+                                closeOnSelect: showTitle,
                                 cover: episode.arc?.pic,
                                 heroTag: widget.heroTag,
                                 ugcIntroController: widget.ugcIntroController!,
@@ -359,6 +440,11 @@ class _EpisodePanelState extends State<EpisodePanel>
   }
 
   late final int? vipStatus = Pref.userInfoCache?.vipStatus;
+
+  /// 播放列表简约菜单尺寸（宽约 160~175、行高约 36~40）。
+  static const double _kPlaylistMenuWidth = 172;
+  static const double _kPlaylistMenuRowHeight = 38;
+
   Widget _buildEpisodeItem({
     required ThemeData theme,
     required ugc.BaseEpisodeItem episode,
@@ -458,7 +544,7 @@ class _EpisodePanelState extends State<EpisodePanel>
                 }
               });
             },
-            onLongPress: onLongPress,
+            onLongPress: PlatformUtils.isMobile ? onLongPress : null,
             onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
             child: Padding(
               padding: const .symmetric(
@@ -544,14 +630,11 @@ class _EpisodePanelState extends State<EpisodePanel>
                           child: Text(
                             title,
                             textAlign: TextAlign.start,
-                            style: TextStyle(
-                              fontSize: theme.textTheme.bodyMedium!.fontSize,
-                              height: 1.42,
-                              letterSpacing: 0.3,
-                              fontWeight: isCurrentIndex
-                                  ? FontWeight.bold
-                                  : null,
-                              color: isCurrentIndex ? primary : null,
+                            // 与「相关推荐」视频标题共用同一份规格
+                            style: EpisodePanel.itemTitleStyle(
+                              theme,
+                              isCurrentIndex: isCurrentIndex,
+                              highlightColor: primary,
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -561,12 +644,7 @@ class _EpisodePanelState extends State<EpisodePanel>
                           Text(
                             DateFormatUtils.format(pubdate),
                             maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1,
-                              color: theme.colorScheme.outline,
-                              overflow: TextOverflow.clip,
-                            ),
+                            style: EpisodePanel.itemMetaStyle(theme),
                           ),
                         if (view != null) ...[
                           const SizedBox(height: 2),
@@ -597,42 +675,7 @@ class _EpisodePanelState extends State<EpisodePanel>
     );
   }
 
-  Widget _buildFavBtn(LoadingState<bool> loadingState) {
-    return switch (loadingState) {
-      Success(:final response) => iconButton(
-        iconSize: 22,
-        tooltip: response ? '取消订阅' : '订阅',
-        icon: response
-            ? const Icon(Icons.notifications_off_outlined)
-            : const Icon(Icons.notifications_active_outlined),
-        onPressed: () async {
-          final res = await FavHttp.seasonFav(
-            isFav: response,
-            seasonId: widget.seasonId,
-          );
-          if (res.isSuccess) {
-            SmartDialog.showToast('${response ? '取消' : ''}订阅成功');
-            _favState!.value = Success(!response);
-            widget.ugcIntroController?.seasonFavState[widget.seasonId] =
-                !response;
-          } else {
-            res.toast();
-          }
-        },
-      ),
-      _ => const SizedBox.shrink(),
-    };
-  }
-
-  Widget get _buildReverseBtn => iconButton(
-    iconSize: 22,
-    tooltip: widget.isReversed == true ? '正序播放' : '倒序播放',
-    icon: widget.isReversed == true
-        ? const Icon(MdiIcons.sortDescending)
-        : const Icon(MdiIcons.sortAscending),
-    onPressed: () => widget.onReverse?.call(),
-  );
-
+  /// 跳至顶部 / 跳至底部（原工具栏两个按钮的实现）
   void _animToTopOrBottom({bool top = true}) {
     final tabIndex = _currentTabIndex.value;
     _itemScrollController[tabIndex].animTo(
@@ -643,8 +686,153 @@ class _EpisodePanelState extends State<EpisodePanel>
     );
   }
 
+  /// 订阅 / 取消订阅（原工具栏订阅按钮的实现；现由 `⋮` 菜单调用）
+  Future<void> _toggleSeasonFav(bool subscribed) async {
+    final res = await FavHttp.seasonFav(
+      isFav: subscribed,
+      seasonId: widget.seasonId,
+    );
+    if (res.isSuccess) {
+      SmartDialog.showToast('${subscribed ? '取消' : ''}订阅成功');
+      _favState?.value = Success(!subscribed);
+      widget.ugcIntroController?.seasonFavState[widget.seasonId] =
+          !subscribed;
+    } else {
+      res.toast();
+    }
+  }
+
+  /// 播放列表菜单按钮：保留原「排序/视图」按钮的位置，图标改为 `⋮`。
+  Widget get _menuButton => Builder(
+    builder: (btnContext) => iconButton(
+      iconSize: 22,
+      tooltip: '播放列表菜单',
+      icon: const Icon(Icons.more_vert),
+      onPressed: () => _showPlaylistMenu(btnContext),
+    ),
+  );
+
+  /// 简约风 Context Menu（复用工程现有 `showMenu` + `PopupMenuItem` 体系）：
+  ///
+  /// - 以按钮**右缘**为锚点，向左展开（菜单整体落在右栏内）；
+  /// - 宽 172（约 160~175）、行高 38、纯文字（无图标 / 分割线 / 标题 / 数量 / 箭头）；
+  /// - Hover 只用 [PopupMenuItem] 自带的淡背景；圆角与轻微阴影由主题负责；
+  /// - 点击菜单外或选中任一项即关闭（`showMenu` 默认行为）。
+  ///
+  /// 菜单项**只列当前真正可用的能力**（复用既有实现，不新增业务逻辑）：
+  /// 订阅（仅合集）/ 顺序·倒序（播放列表内视图顺序）/ 跳至顶部 / 跳至当前。
+  Future<void> _showPlaylistMenu(BuildContext btnContext) async {
+    if (!mounted) {
+      return;
+    }
+    final overlay = Overlay.maybeOf(context)?.context.findRenderObject();
+    final button = btnContext.findRenderObject();
+    if (overlay is! RenderBox || button is! RenderBox) {
+      return;
+    }
+    // 按钮右缘（全局坐标）→ 叠加层坐标，作为菜单右边界：菜单向左展开
+    final anchor = overlay.globalToLocal(button.localToGlobal(Offset.zero));
+    final right = anchor.dx;
+    final tabIndex = _currentTabIndex.value;
+    await showMenu<void>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        right - _kPlaylistMenuWidth,
+        anchor.dy,
+        right,
+        anchor.dy,
+      ),
+      constraints: const BoxConstraints.tightFor(width: _kPlaylistMenuWidth),
+      items: [
+        for (final item in _playlistMenuItems(tabIndex))
+          PopupMenuItem<void>(
+            height: _kPlaylistMenuRowHeight,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            onTap: item.onTap,
+            child: Text(
+              item.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// 菜单项 = 原工具栏 6 个功能的**完全替代**（不是追加）：
+  ///
+  /// 1. 订阅 / 取消订阅（仅合集；原 `_buildFavBtn` 的实现）
+  /// 2. 跳至顶部（原「跳至顶部」按钮）
+  /// 3. 跳至底部（原「跳至底部」按钮）
+  /// 4. 跳至当前（原「跳至当前」按钮）
+  /// 5. 正序播放（原「正序/倒序播放」按钮：`widget.onReverse`）
+  /// 6. 倒序播放（同上，同一份 `widget.isReversed` 状态）
+  /// 7. 顺序 / 倒序（原最右侧「排序/视图」按钮：`_isReversed[tab]`）
+  ///
+  /// 只在原工具栏**确实渲染该按钮**时才出现同一条目，逻辑 / 状态 / 点击行为
+  /// 全部复用原有实现，仅入口位置从工具栏移到本菜单。
+  List<({String label, VoidCallback onTap})> _playlistMenuItems(int tabIndex) {
+    final items = <({String label, VoidCallback onTap})>[];
+    // 1) 订阅 / 取消订阅（原 `_buildFavBtn`：仅合集有 `_favState`）
+    if (_favState case final favState?) {
+      final subscribed = favState.value is Success;
+      items.add((
+        label: subscribed ? '取消订阅' : '订阅',
+        onTap: () => _toggleSeasonFav(subscribed),
+      ));
+    }
+    // 2)~4) 跳至顶部 / 跳至底部 / 跳至当前（原三个 iconButton）
+    items
+      ..add((label: '跳至顶部', onTap: _animToTopOrBottom))
+      ..add((
+        label: '跳至底部',
+        onTap: () => _animToTopOrBottom(top: false),
+      ))
+      ..add((label: '跳至当前', onTap: _jumpToCurrent));
+    // 5)~6) 正序 / 倒序播放（原 `_buildReverseBtn`：与原工具栏同一渲染条件）
+    if (widget.isSupportReverse == true &&
+        tabIndex == widget.initialTabIndex) {
+      items
+        ..add((label: '正序播放', onTap: () => _setReversePlay(false)))
+        ..add((label: '倒序播放', onTap: () => _setReversePlay(true)));
+    }
+    // 7) 顺序 / 倒序（原最右侧「排序/视图」按钮：切换 `_isReversed`）
+    items.add((
+      label: _isReversed[tabIndex] ? '倒序（当前）' : '顺序（当前）',
+      onTap: () => setState(() {
+        _isReversed[tabIndex] = !_isReversed[tabIndex];
+      }),
+    ));
+    return items;
+  }
+
+  /// 正序 / 倒序播放（原「正序/倒序播放」按钮：只在状态不同时调用 `onReverse`）
+  void _setReversePlay(bool reversed) {
+    if ((widget.isReversed == true) == reversed) {
+      return;
+    }
+    widget.onReverse?.call();
+  }
+
+  /// 跳至当前（复用原工具栏按钮的实现）
+  Future<void> _jumpToCurrent() async {
+    final currentTabIndex = _currentTabIndex.value;
+    if (currentTabIndex != widget.initialTabIndex) {
+      _tabController.animateTo(widget.initialTabIndex);
+      await Future.pause(const Duration(milliseconds: 225));
+    }
+    if (!mounted) {
+      return;
+    }
+    _itemScrollController[widget.initialTabIndex].animTo(
+      _calcItemOffset(_currentItemIndex),
+      duration: const Duration(milliseconds: 200),
+    );
+  }
+
   Widget _buildToolbar(ThemeData theme) => Container(
-    height: 45,
+    height: EpisodePanel.toolbarHeight,
     padding: EdgeInsets.symmetric(horizontal: showTitle ? 14 : 6),
     decoration: BoxDecoration(
       border: Border(
@@ -660,59 +848,42 @@ class _EpisodePanelState extends State<EpisodePanel>
             widget.type.title,
             style: theme.textTheme.titleMedium,
           ),
-        if (_favState != null) Obx(() => _buildFavBtn(_favState!.value)),
-        iconButton(
-          iconSize: 22,
-          tooltip: '跳至顶部',
-          icon: const Icon(Icons.vertical_align_top),
-          onPressed: _animToTopOrBottom,
-        ),
-        iconButton(
-          iconSize: 22,
-          tooltip: '跳至底部',
-          icon: const Icon(Icons.vertical_align_bottom),
-          onPressed: () => _animToTopOrBottom(top: false),
-        ),
-        iconButton(
-          iconSize: 22,
-          tooltip: '跳至当前',
-          icon: const Icon(Icons.my_location),
-          onPressed: () async {
-            final currentTabIndex = _currentTabIndex.value;
-            if (currentTabIndex != widget.initialTabIndex) {
-              _tabController.animateTo(widget.initialTabIndex);
-              await Future.delayed(const Duration(milliseconds: 225));
-            }
-            _itemScrollController[widget.initialTabIndex].animTo(
-              _calcItemOffset(_currentItemIndex),
-              duration: const Duration(milliseconds: 200),
-            );
-          },
-        ),
-        if (widget.isSupportReverse == true)
+        // 左侧文字入口：有可靠合集标题时显示「合集标题 当前序号/总数」，
+        // 否则保持原「选集 当前序号/总数」。序号/总数均非写死。
+        if (widget.headerTitle case final headerTitle?)
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    headerTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Obx(
+                  () => Text(
+                    '${_currentItemIndex + 1}/${_getCurrEpisodes.length}',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
           Obx(
-            () {
-              return _currentTabIndex.value == widget.initialTabIndex
-                  ? _buildReverseBtn
-                  : const SizedBox.shrink();
-            },
+            () => Text(
+              '选集 ${_currentItemIndex + 1}/${_getCurrEpisodes.length}',
+              style: theme.textTheme.bodyMedium,
+            ),
           ),
-        const Spacer(),
-        Obx(
-          () {
-            final currentTabIndex = _currentTabIndex.value;
-            return iconButton(
-              iconSize: 22,
-              tooltip: _isReversed[currentTabIndex] ? '顺序' : '倒序',
-              icon: !_isReversed[currentTabIndex]
-                  ? const Icon(MdiIcons.sortNumericAscending)
-                  : const Icon(MdiIcons.sortNumericDescending),
-              onPressed: () => setState(() {
-                _isReversed[currentTabIndex] = !_isReversed[currentTabIndex];
-              }),
-            );
-          },
-        ),
+        // 说明：原工具栏左侧的 5 个功能按钮（订阅 / 跳至顶部 / 跳至底部 /
+        // 跳至当前 / 正序·倒序播放）与最右侧的排序视图按钮，**全部收进右侧
+        // `⋮` 菜单**（见 [_playlistMenuItems]），入口位置不变、逻辑与状态原样复用。
+        if (widget.headerTitle == null) const Spacer(),
+        _menuButton,
         if (widget.onClose != null)
           iconButton(
             iconSize: 22,

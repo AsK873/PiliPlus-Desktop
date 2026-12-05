@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/skeleton/msg_feed_top.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
+import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -60,8 +61,12 @@ class _ReplyMePageState extends State<ReplyMePage> {
               padding: EdgeInsets.only(
                 bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
               ),
-              sliver: Obx(
-                () => _buildBody(theme, _replyMeController.loadingState.value),
+              // 桌面端内容限宽居中（默认 1480 = Style.contentMaxWidth）
+              sliver: desktopLimitSliver(
+                Obx(
+                  () =>
+                      _buildBody(theme, _replyMeController.loadingState.value),
+                ),
               ),
             ),
           ],
@@ -121,7 +126,7 @@ class _ReplyMePageState extends State<ReplyMePage> {
                     oid: item.item?.subjectId,
                   );
                 },
-                onLongPress: onLongPress,
+                onLongPress: PlatformUtils.isMobile ? onLongPress : null,
                 onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
                 leading: GestureDetector(
                   onTap: () => Get.toNamed('/member?mid=${item.user?.mid}'),

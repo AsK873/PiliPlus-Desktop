@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'dart:io';
 import 'dart:math' show max;
 
@@ -100,7 +101,7 @@ abstract class CommonPublishPageState<T extends CommonPublishPage>
   }
 
   void _requestFocus({Duration duration = const Duration(microseconds: 200)}) {
-    Future.delayed(duration, _safeRequestFocus);
+    Timer(duration, _safeRequestFocus);
   }
 
   @override
@@ -166,7 +167,7 @@ abstract class CommonPublishPageState<T extends CommonPublishPage>
 
   Future<void> hidePanel([_]) async {
     if (focusNode.hasFocus) {
-      await Future.delayed(const Duration(milliseconds: 100));
+      await Future.pause(const Duration(milliseconds: 100));
       if (!mounted) return;
       focusNode.unfocus();
     }
@@ -228,7 +229,7 @@ abstract class CommonPublishPageState<T extends CommonPublishPage>
             break;
         }
       },
-      panelBgColor: panelBgColor ?? theme.colorScheme.surface,
+      panelBgColor: panelBgColor ?? AppThemeColors.layerOf(theme.colorScheme),
     );
   }
 

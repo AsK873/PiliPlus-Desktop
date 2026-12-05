@@ -1,6 +1,7 @@
 import 'package:PiliPlus/pages/fav/pgc/child_view.dart';
 import 'package:PiliPlus/pages/fav/pgc/controller.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
+import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -69,8 +70,12 @@ class _FavPgcPageState extends State<FavPgcPage>
                       context,
                     ).labelStyle?.copyWith(fontSize: 14) ??
                     const TextStyle(fontSize: 14),
-                labelColor: theme.colorScheme.onSecondaryContainer,
-                unselectedLabelColor: theme.colorScheme.outline,
+                labelColor: ThemeUtils.useNeutralDesktopChrome(theme.colorScheme.brightness)
+                    ? theme.colorScheme.onSurface
+                    : theme.colorScheme.onSecondaryContainer,
+                unselectedLabelColor: ThemeUtils.useNeutralDesktopChrome(theme.colorScheme.brightness)
+                    ? theme.colorScheme.onSurfaceVariant
+                    : theme.colorScheme.outline,
                 tabs: const [
                   Tab(text: '想看'),
                   Tab(text: '在看'),

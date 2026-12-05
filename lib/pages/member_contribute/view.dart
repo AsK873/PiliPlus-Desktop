@@ -9,6 +9,7 @@ import 'package:PiliPlus/pages/member_opus/view.dart';
 import 'package:PiliPlus/pages/member_season_series/view.dart';
 import 'package:PiliPlus/pages/member_video/view.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
+import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -79,8 +80,12 @@ class _MemberContributeState extends State<MemberContribute>
                       context,
                     ).labelStyle?.copyWith(fontSize: 14) ??
                     const TextStyle(fontSize: 14),
-                labelColor: theme.colorScheme.onSecondaryContainer,
-                unselectedLabelColor: theme.colorScheme.outline,
+                labelColor: ThemeUtils.useNeutralDesktopChrome(theme.colorScheme.brightness)
+                    ? theme.colorScheme.onSurface
+                    : theme.colorScheme.onSecondaryContainer,
+                unselectedLabelColor: ThemeUtils.useNeutralDesktopChrome(theme.colorScheme.brightness)
+                    ? theme.colorScheme.onSurfaceVariant
+                    : theme.colorScheme.outline,
               ),
               Expanded(
                 child: TabBarView(

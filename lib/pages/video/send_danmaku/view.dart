@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -143,7 +144,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
           constraints: const BoxConstraints(maxWidth: 450),
           decoration: BoxDecoration(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-            color: theme.colorScheme.surface,
+            color: AppThemeColors.layerOf(theme.colorScheme),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

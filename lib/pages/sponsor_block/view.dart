@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/http/constants.dart';
@@ -10,6 +11,7 @@ import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -480,49 +482,60 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
       ),
     );
 
+    final bodyScroll = CustomScrollView(
+      slivers: [
+        dividerL,
+        SliverToBoxAdapter(child: _serverStatusItem(theme, titleStyle)),
+        dividerL,
+        SliverToBoxAdapter(
+          child: _blockLimitItem(theme, titleStyle, subTitleStyle),
+        ),
+        sliverDivider,
+        SliverToBoxAdapter(child: _blockToastItem(titleStyle)),
+        sliverDivider,
+        SliverToBoxAdapter(child: _blockTrackItem(titleStyle, subTitleStyle)),
+        sliverDivider,
+        SliverToBoxAdapter(
+          child: _blockUserInfo(theme, titleStyle, subTitleStyle),
+        ),
+        dividerL,
+        SliverList.separated(
+          itemCount: _blockSettings.length,
+          itemBuilder: (context, index) =>
+              _buildItem(theme, index, _blockSettings[index]),
+          separatorBuilder: (context, index) => divider,
+        ),
+        dividerL,
+        SliverToBoxAdapter(
+          child: _userIdItem(theme, titleStyle, subTitleStyle),
+        ),
+        sliverDivider,
+        SliverToBoxAdapter(
+          child: _blockServerItem(theme, titleStyle, subTitleStyle),
+        ),
+        dividerL,
+        SliverToBoxAdapter(child: _aboutItem(titleStyle, subTitleStyle)),
+        dividerL,
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: 55 + MediaQuery.viewPaddingOf(context).bottom,
+          ),
+        ),
+      ],
+    );
     return SimpleScaffold(
       appBar: AppBar(title: const Text('空降助手')),
-      body: CustomScrollView(
-        slivers: [
-          dividerL,
-          SliverToBoxAdapter(child: _serverStatusItem(theme, titleStyle)),
-          dividerL,
-          SliverToBoxAdapter(
-            child: _blockLimitItem(theme, titleStyle, subTitleStyle),
-          ),
-          sliverDivider,
-          SliverToBoxAdapter(child: _blockToastItem(titleStyle)),
-          sliverDivider,
-          SliverToBoxAdapter(child: _blockTrackItem(titleStyle, subTitleStyle)),
-          sliverDivider,
-          SliverToBoxAdapter(
-            child: _blockUserInfo(theme, titleStyle, subTitleStyle),
-          ),
-          dividerL,
-          SliverList.separated(
-            itemCount: _blockSettings.length,
-            itemBuilder: (context, index) =>
-                _buildItem(theme, index, _blockSettings[index]),
-            separatorBuilder: (context, index) => divider,
-          ),
-          dividerL,
-          SliverToBoxAdapter(
-            child: _userIdItem(theme, titleStyle, subTitleStyle),
-          ),
-          sliverDivider,
-          SliverToBoxAdapter(
-            child: _blockServerItem(theme, titleStyle, subTitleStyle),
-          ),
-          dividerL,
-          SliverToBoxAdapter(child: _aboutItem(titleStyle, subTitleStyle)),
-          dividerL,
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: 55 + MediaQuery.viewPaddingOf(context).bottom,
-            ),
-          ),
-        ],
-      ),
+      // M8：桌面内容限宽居中（1480 = Style.contentMaxWidth，桌面统一唯一来源）。
+      body: PlatformUtils.isDesktop
+          ? Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: Style.contentMaxWidth,
+                ),
+                child: bodyScroll,
+              ),
+            )
+          : bodyScroll,
     );
   }
 

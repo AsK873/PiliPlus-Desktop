@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_floating_header.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_h.dart';
 import 'package:PiliPlus/models/common/search/video_search_type.dart';
@@ -111,20 +112,30 @@ mixin SearchVideoPanelMixin<S extends SearchVideoPanel>
 
   @override
   Widget buildList(List<SearchVideoItemModel> list) {
-    return SliverGrid.builder(
-      gridDelegate: gridDelegate,
-      itemBuilder: (context, index) {
-        if (index == list.length - 1) {
-          controller.onLoadMore();
-        }
-        return VideoCardH(
-          videoItem: list[index],
-          onRemove: () => controller.loadingState
-            ..value.data!.removeAt(index)
-            ..refresh(),
-        );
-      },
-      itemCount: list.length,
+    // 与首页网格同一几何：卡片网格不限宽（铺满 Sidebar 右侧可用宽度），
+    // 列数按可用宽度动态决定、卡片整卡同比缩放（见 Grid.videoCardHDelegate）。
+    return desktopLimitSliver(
+      SliverGrid.builder(
+        gridDelegate: gridDelegate,
+        itemBuilder: (context, index) {
+          if (index == list.length - 1) {
+            controller.onLoadMore();
+          }
+          // gridDelegate.scaled = 卡片文字随本列实际列宽同比（非桌面端原样返回）
+          return gridDelegate.scaled(
+            desktopCard(
+              VideoCardH(
+                videoItem: list[index],
+                onRemove: () => controller.loadingState
+                  ..value.data!.removeAt(index)
+                  ..refresh(),
+              ),
+            ),
+          );
+        },
+        itemCount: list.length,
+      ),
+      maxWidth: double.infinity,
     );
   }
 

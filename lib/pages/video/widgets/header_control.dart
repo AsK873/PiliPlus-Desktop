@@ -4,6 +4,7 @@ import 'dart:io' show Platform, File;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
@@ -372,7 +373,7 @@ class HeaderControlState extends State<HeaderControl>
           padding: const EdgeInsets.all(12),
           child: Material(
             clipBehavior: Clip.hardEdge,
-            color: theme.colorScheme.surface,
+            color: AppThemeColors.layerOf(theme.colorScheme),
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 14),
@@ -751,6 +752,7 @@ class HeaderControlState extends State<HeaderControl>
                         }
                         videoDetailCtr.subtitles.add(
                           Subtitle(
+                            id: -length - 1,
                             lan: '',
                             lanDoc: name.split('.').firstOrNull ?? name,
                           ),
@@ -922,7 +924,7 @@ class HeaderControlState extends State<HeaderControl>
           padding: const EdgeInsets.all(12),
           child: Material(
             clipBehavior: Clip.hardEdge,
-            color: theme.colorScheme.surface,
+            color: AppThemeColors.layerOf(theme.colorScheme),
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: CustomScrollView(
               slivers: [
@@ -1016,7 +1018,7 @@ class HeaderControlState extends State<HeaderControl>
           padding: const EdgeInsets.all(12),
           child: Material(
             clipBehavior: Clip.hardEdge,
-            color: theme.colorScheme.surface,
+            color: AppThemeColors.layerOf(theme.colorScheme),
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: CustomScrollView(
               slivers: [
@@ -1105,7 +1107,7 @@ class HeaderControlState extends State<HeaderControl>
           padding: const EdgeInsets.all(12),
           child: Material(
             clipBehavior: Clip.hardEdge,
-            color: colorScheme.surface,
+            color: AppThemeColors.layerOf(colorScheme),
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: Column(
               children: [
@@ -1361,7 +1363,7 @@ class HeaderControlState extends State<HeaderControl>
           padding: const EdgeInsets.all(12),
           child: Material(
             clipBehavior: Clip.hardEdge,
-            color: theme.colorScheme.surface,
+            color: AppThemeColors.layerOf(theme.colorScheme),
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -1526,132 +1528,12 @@ class HeaderControlState extends State<HeaderControl>
       return Container(
         margin: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
+          color: AppThemeColors.layerOf(theme.colorScheme),
           borderRadius: const BorderRadius.all(Radius.circular(12)),
         ),
-        child: Column(
-          children: [
-            Container(
-              height: 45,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.1),
-                  ),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('弹幕列表'),
-                  iconButton(
-                    onPressed: () => setState(() {}),
-                    icon: const Icon(Icons.refresh),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Material(
-                type: .transparency,
-                clipBehavior: .hardEdge,
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(12),
-                ),
-                child: CustomScrollView(
-                  slivers: [
-                    ?_buildDanmakuList(ctr.staticDanmaku.nonNulls.toList()),
-                    ?_buildDanmakuList(
-                      ctr.scrollDanmaku.expand((e) => e).toList(),
-                    ),
-                    ?_buildDanmakuList(ctr.specialDanmaku.toList()),
-                    const SliverToBoxAdapter(child: SizedBox(height: 12)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+        child: DanmakuPoolPanel(plPlayerController: plPlayerController),
       );
     });
-  }
-
-  Widget? _buildDanmakuList(List<DanmakuItem<DanmakuExtra>> list) {
-    if (list.isEmpty) return null;
-
-    return SliverList.builder(
-      itemCount: list.length,
-      itemBuilder: (context, index) {
-        final item = list[index];
-        final extra = item.content.extra! as VideoDanmaku;
-        return ListTile(
-          dense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-          onLongPress: () => Utils.copyText(item.content.text),
-          title: Text(
-            item.content.text,
-            style: const TextStyle(fontSize: 14),
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Builder(
-                builder: (context) => Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    iconButton(
-                      onPressed: () async {
-                        if (await HeaderControl.likeDanmaku(
-                              extra,
-                              plPlayerController.cid!,
-                            ) &&
-                            context.mounted) {
-                          (context as Element).markNeedsBuild();
-                        }
-                      },
-                      icon: extra.isLike
-                          ? const Icon(CustomIcons.player_dm_tip_like_solid)
-                          : const Icon(CustomIcons.player_dm_tip_like),
-                    ),
-                    if (extra.like > 0)
-                      Positioned(
-                        left: 24.5,
-                        top: 1.5,
-                        child: Text(
-                          extra.like.toString(),
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            letterSpacing: 0,
-                            // fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (item.content.selfSend)
-                iconButton(
-                  onPressed: () => HeaderControl.deleteDanmaku(
-                    extra.id,
-                    plPlayerController.cid!,
-                  ).then((_) => item.expired = true),
-                  icon: const Icon(CustomIcons.player_dm_tip_recall),
-                )
-              else
-                iconButton(
-                  onPressed: () => HeaderControl.reportDanmaku(
-                    context,
-                    extra: extra,
-                    ctr: plPlayerController,
-                  ),
-                  icon: const Icon(CustomIcons.player_dm_tip_back),
-                ),
-            ],
-          ),
-        );
-      },
-    );
   }
 
   late final isFileSource = videoDetailCtr.isFileSource;
@@ -1767,7 +1649,8 @@ class HeaderControlState extends State<HeaderControl>
               title,
               // show current datetime
               ...?timeBatteryWidgets,
-              if (PlatformUtils.isDesktop && !plPlayerController.isDesktopPip)
+              // 置顶：桌面端通用（PiP 内同样可用）
+              if (PlatformUtils.isDesktop)
                 Obx(() {
                   final isAlwaysOnTop = plPlayerController.isAlwaysOnTop.value;
                   return SizedBox(
@@ -2037,22 +1920,35 @@ class HeaderControlState extends State<HeaderControl>
                   width: btnWidth,
                   height: btnHeight,
                   child: Obx(
-                    () => ActionItem(
-                      expand: false,
-                      animation: introController.tripleAnimation,
-                      icon: const Icon(
-                        FontAwesomeIcons.star,
-                        color: Colors.white,
-                      ),
-                      selectIcon: const Icon(FontAwesomeIcons.solidStar),
-                      onTap: () => introController.showFavBottomSheet(context),
-                      onLongPress: () => introController.showFavBottomSheet(
-                        context,
-                        isLongPress: true,
-                      ),
-                      selectStatus: introController.hasFav.value,
-                      semanticsLabel: '收藏',
-                    ),
+                    () {
+                      // 响应式状态必须在 Obx 回调内读取（否则 Obx 追踪不到依赖会报
+                      // "improper use of a GetX"）；Builder 仅用于取按钮自身的
+                      // BuildContext 作为桌面端 Popover 的定位锚点。
+                      final hasFav = introController.hasFav.value;
+                      return Builder(
+                        builder: (btnContext) => ActionItem(
+                          expand: false,
+                          animation: introController.tripleAnimation,
+                          icon: const Icon(
+                            FontAwesomeIcons.star,
+                            color: Colors.white,
+                          ),
+                          selectIcon: const Icon(FontAwesomeIcons.solidStar),
+                          // 短按：开启快速收藏时收藏至默认夹，否则打开收藏夹 Popover
+                          onTap: () =>
+                              introController.showFavBottomSheet(btnContext),
+                          // 长按：仅在开启「快速收藏」时绑定（打开收藏夹 Popover）
+                          onLongPress: introController.enableQuickFav
+                              ? () => introController.showFavBottomSheet(
+                                  btnContext,
+                                  isLongPress: true,
+                                )
+                              : null,
+                          selectStatus: hasFav,
+                          semanticsLabel: '收藏',
+                        ),
+                      );
+                    },
                   ),
                 ),
                 SizedBox(
@@ -2071,6 +1967,172 @@ class HeaderControlState extends State<HeaderControl>
               ],
             ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// 播放器弹幕列表面板；底部队列弹层与右栏页签共用同一实现。
+class DanmakuPoolPanel extends StatefulWidget {
+  const DanmakuPoolPanel({
+    super.key,
+    required this.plPlayerController,
+    this.showHeader = true,
+  });
+
+  final PlPlayerController plPlayerController;
+  final bool showHeader;
+
+  @override
+  State<DanmakuPoolPanel> createState() => _DanmakuPoolPanelState();
+}
+
+class _DanmakuPoolPanelState extends State<DanmakuPoolPanel> {
+  PlPlayerController get plPlayerController => widget.plPlayerController;
+
+  Widget? _buildList(List<DanmakuItem<DanmakuExtra>> list) {
+    if (list.isEmpty) return null;
+
+    return SliverList.builder(
+      itemCount: list.length,
+      itemBuilder: (context, index) {
+        final item = list[index];
+        final extra = item.content.extra! as VideoDanmaku;
+        return ListTile(
+          dense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          onLongPress: PlatformUtils.isMobile
+              ? () => Utils.copyText(item.content.text)
+              : null,
+          title: Text(
+            item.content.text,
+            style: const TextStyle(fontSize: 14),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Builder(
+                builder: (context) => Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    iconButton(
+                      onPressed: () async {
+                        if (await HeaderControl.likeDanmaku(
+                              extra,
+                              plPlayerController.cid!,
+                            ) &&
+                            context.mounted) {
+                          (context as Element).markNeedsBuild();
+                        }
+                      },
+                      icon: extra.isLike
+                          ? const Icon(CustomIcons.player_dm_tip_like_solid)
+                          : const Icon(CustomIcons.player_dm_tip_like),
+                    ),
+                    if (extra.like > 0)
+                      Positioned(
+                        left: 24.5,
+                        top: 1.5,
+                        child: Text(
+                          extra.like.toString(),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            letterSpacing: 0,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (item.content.selfSend)
+                iconButton(
+                  onPressed: () => HeaderControl.deleteDanmaku(
+                    extra.id,
+                    plPlayerController.cid!,
+                  ).then((_) {
+                    item.expired = true;
+                    if (mounted) setState(() {});
+                  }),
+                  icon: const Icon(CustomIcons.player_dm_tip_recall),
+                )
+              else
+                iconButton(
+                  onPressed: () => HeaderControl.reportDanmaku(
+                    context,
+                    extra: extra,
+                    ctr: plPlayerController,
+                  ),
+                  icon: const Icon(CustomIcons.player_dm_tip_back),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ctr = plPlayerController.danmakuController;
+    if (ctr == null) return const SizedBox.shrink();
+    final colorScheme = ColorScheme.of(context);
+    final staticList = ctr.staticDanmaku.nonNulls.toList();
+    final scrollList = ctr.scrollDanmaku.expand((e) => e).toList();
+    final specialList = ctr.specialDanmaku.toList();
+    final hasData = staticList.isNotEmpty || scrollList.isNotEmpty || specialList.isNotEmpty;
+    return Material(
+      color: AppThemeColors.layerOf(colorScheme),
+      child: Column(
+        children: [
+          if (widget.showHeader) ...[
+          Container(
+            height: 45,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.outline.withValues(alpha: 0.1),
+                ),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('弹幕列表'),
+                iconButton(
+                  onPressed: () => setState(() {}),
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+          ),
+        ],
+        Expanded(
+          child: Material(
+            type: MaterialType.transparency,
+            clipBehavior: Clip.hardEdge,
+            borderRadius: BorderRadius.vertical(
+              bottom: Radius.circular(widget.showHeader ? 12 : 0),
+            ),
+            child: CustomScrollView(
+              slivers: [
+                ?_buildList(staticList),
+                ?_buildList(scrollList),
+                ?_buildList(specialList),
+                if (!hasData)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: Text('暂无弹幕')),
+                  ),
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
+              ],
+            ),
+          ),
+        ),
+      ],
       ),
     );
   }

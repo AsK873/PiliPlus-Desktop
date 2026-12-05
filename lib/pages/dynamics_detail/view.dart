@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'dart:math';
 
 import 'package:PiliPlus/common/style.dart';
@@ -247,7 +249,7 @@ class _DynamicDetailPageState
         repostDynId: item.orig?.idStr,
       ),
       onSuccess: () {
-        Future.delayed(
+        Timer(
           const Duration(milliseconds: 500),
           () async {
             if (!mounted) return;
@@ -553,7 +555,7 @@ class _DynamicDetailPageState
           ),
           Container(
             decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
+              color: AppThemeColors.layerOf(theme.colorScheme),
               border: Border(
                 top: BorderSide(
                   color: theme.colorScheme.outline.withValues(alpha: 0.08),
@@ -575,6 +577,7 @@ class _DynamicDetailPageState
                           context: context,
                           isScrollControlled: true,
                           useSafeArea: true,
+                          enableDrag: !PlatformUtils.isDesktop,
                           builder: (context) => RepostPanel(
                             item: controller.dynItem,
                             onSuccess: () {
@@ -666,7 +669,7 @@ class _DynamicDetailPageState
       ),
     );
     return SliverFloatingHeaderWidget(
-      backgroundColor: theme.colorScheme.surface,
+      backgroundColor: AppThemeColors.layerOf(theme.colorScheme),
       child: child,
     );
   }

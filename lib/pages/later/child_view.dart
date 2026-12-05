@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -10,6 +11,7 @@ import 'package:PiliPlus/pages/later/widgets/video_card_h_later.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,9 +19,15 @@ class LaterViewChildPage extends StatefulWidget {
   const LaterViewChildPage({
     super.key,
     required this.laterViewType,
+    this.instanceSuffix = '',
   });
 
   final LaterViewType laterViewType;
+
+  /// GetX 实例命名空间后缀：由宿主（[LaterPage] / `LaterViewType.page`）逐级
+  /// 下发。「我的」页内嵌预览实例为 `@preview`；移动端 / 路由方式 / 主壳内容区
+  /// 嵌入为 `''`（与改动前的 key 逐字一致）。
+  final String instanceSuffix;
 
   @override
   State<LaterViewChildPage> createState() => _LaterViewChildPageState();
@@ -28,14 +36,20 @@ class LaterViewChildPage extends StatefulWidget {
 class _LaterViewChildPageState extends State<LaterViewChildPage>
     with AutomaticKeepAliveClientMixin, GridMixin {
   late final LaterController _laterController;
-  late final _baseCtr = Get.putOrFind(LaterBaseController.new);
+  late final _baseCtr = Get.putOrFind(
+    LaterBaseController.new,
+    tag: widget.instanceSuffix,
+  );
 
   @override
   void initState() {
     super.initState();
     _laterController = Get.put(
-      LaterController(widget.laterViewType),
-      tag: widget.laterViewType.type.toString(),
+      LaterController(
+        widget.laterViewType,
+        instanceSuffix: widget.instanceSuffix,
+      ),
+      tag: '${widget.laterViewType.type}${widget.instanceSuffix}',
     );
   }
 
@@ -51,10 +65,16 @@ class _LaterViewChildPageState extends State<LaterViewChildPage>
           SliverPadding(
             padding: EdgeInsets.only(
               top: 7,
-              bottom: MediaQuery.viewPaddingOf(context).bottom + 85,
+              bottom: PlatformUtils.isDesktop
+                  ? 24
+                  : MediaQuery.viewPaddingOf(context).bottom + 85,
             ),
-            sliver: Obx(
-              () => _buildBody(_laterController.loadingState.value),
+            // 与首页网格一致：卡片网格不限宽、列数按可用宽度动态决定
+            sliver: desktopLimitSliver(
+              Obx(
+                () => _buildBody(_laterController.loadingState.value),
+              ),
+              maxWidth: double.infinity,
             ),
           ),
         ],
@@ -74,32 +94,37 @@ class _LaterViewChildPageState extends State<LaterViewChildPage>
                     _laterController.onLoadMore();
                   }
                   final videoItem = response[index];
-                  return VideoCardHLater(
-                    index: index,
-                    videoItem: videoItem,
-                    ctr: _laterController,
-                    onViewLater: (cid) {
-                      PageUtils.toVideoPage(
-                        bvid: videoItem.bvid,
-                        cid: cid,
-                        cover: videoItem.pic,
-                        title: videoItem.title,
-                        dimension: videoItem.dimension,
-                        extraArguments: _baseCtr.isPlayAll.value
-                            ? {
-                                'oid': videoItem.aid,
-                                'sourceType': SourceType.watchLater,
-                                'count': _laterController
-                                    .baseCtr
-                                    .counts[LaterViewType.all.index],
-                                'favTitle': '稍后再看',
-                                'mediaId': _laterController.mid,
-                                'desc': _laterController.asc.value,
-                                'isContinuePlaying': index != 0,
-                              }
-                            : const {'viewLater': true},
-                      );
-                    },
+                  // gridDelegate.scaled = 卡片文字随本列实际列宽同比（非桌面端原样返回）
+                  return gridDelegate.scaled(
+                    desktopCard(
+                      VideoCardHLater(
+                        index: index,
+                        videoItem: videoItem,
+                        ctr: _laterController,
+                        onViewLater: (cid) {
+                          PageUtils.toVideoPage(
+                            bvid: videoItem.bvid,
+                            cid: cid,
+                            cover: videoItem.pic,
+                            title: videoItem.title,
+                            dimension: videoItem.dimension,
+                            extraArguments: _baseCtr.isPlayAll.value
+                                ? {
+                                    'oid': videoItem.aid,
+                                    'sourceType': SourceType.watchLater,
+                                    'count': _laterController
+                                        .baseCtr
+                                        .counts[LaterViewType.all.index],
+                                    'favTitle': '稍后再看',
+                                    'mediaId': _laterController.mid,
+                                    'desc': _laterController.asc.value,
+                                    'isContinuePlaying': index != 0,
+                                  }
+                                : const {'viewLater': true},
+                          );
+                        },
+                      ),
+                    ),
                   );
                 },
                 itemCount: response.length,

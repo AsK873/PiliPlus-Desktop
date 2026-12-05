@@ -19,7 +19,9 @@ import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
+import 'package:PiliPlus/common/widgets/image_viewer/desktop_image_preview.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get/get_core/src/get_main.dart';
@@ -275,16 +277,59 @@ class OpusContent extends StatelessWidget {
                 }
                 final images = this.images();
                 return GestureDetector(
-                  onTap: () => PageUtils.imageView(
-                    imgList: images,
-                    initialPage: images.indexWhere((e) => e.url == pic.url),
-                    quality: 60,
-                    tag: hashCode.toString(),
-                  ),
+                  onTap: () async {
+                    if (PlatformUtils.isDesktop) {
+                      final tags = images
+                          .map<String?>(
+                            (e) => e.isLongPic
+                                ? null
+                                : '${e.url}$hashCode',
+                          )
+                          .toList();
+                      final nonNull = tags.whereType<String>().toList();
+                      final items = await Future.wait(
+                        images.map(
+                          (e) => resolveDesktopPreviewImageSize(
+                            context,
+                            DesktopPreviewImage(
+                              url: e.url,
+                              displayUrl: ImageUtils.thumbnailUrl(e.url, 60),
+                              width: e.width,
+                              height: e.height,
+                            ),
+                            displayQuality: 60,
+                          ),
+                        ),
+                      );
+                      if (!context.mounted) return;
+                      showDesktopImagePreview(
+                        context,
+                        images: items,
+                        initialIndex: images.indexWhere(
+                          (e) => e.url == pic.url,
+                        ),
+                        options: DesktopPreviewOptions(
+                          host: DesktopPreviewHost.heroRoute,
+                          heroTags: nonNull.toSet().length == nonNull.length
+                              ? tags
+                              : null,
+                          displayQuality: 100,
+                        ),
+                      );
+                      return;
+                    }
+                    PageUtils.imageView(
+                      imgList: images,
+                      initialPage: images.indexWhere((e) => e.url == pic.url),
+                      quality: 60,
+                      tag: hashCode.toString(),
+                    );
+                  },
                   child: child,
                 );
               } else {
                 return ImageGridView(
+                  useDesktopPreview: true,
                   picArr: pics
                       .map(
                         (e) => ImageModel(

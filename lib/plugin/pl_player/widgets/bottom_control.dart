@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/player_colors.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -14,6 +15,8 @@ class BottomControl extends StatelessWidget {
     super.key,
     required this.maxWidth,
     required this.isFullScreen,
+    required this.animCtr,
+    this.uiScale = 1.0,
     required this.controller,
     required this.buildBottomControl,
     required this.videoDetailController,
@@ -21,27 +24,56 @@ class BottomControl extends StatelessWidget {
 
   final double maxWidth;
   final bool isFullScreen;
+  final AnimationController animCtr;
+  final double uiScale;
   final PlPlayerController controller;
   final ValueGetter<Widget> buildBottomControl;
   final VideoDetailController videoDetailController;
 
+  static const double _barLeft = 20.0;
+
+  double _toOuterDx(double dx) => (dx + _barLeft) * uiScale;
+
   void onDragStart(ThumbDragDetails duration) {
     feedBack();
+    controller.hoverDx = null;
     controller.onSeekStart(duration.seconds);
   }
 
   void onDragUpdate(ThumbDragDetails duration) {
     if (!controller.isFileSource && controller.showSeekPreview) {
       controller.updatePreviewIndex(duration.seconds);
+      if (controller.hoverDx != null) {
+        controller.hoverDx = _toOuterDx(duration.localPosition.dx);
+      }
     }
     controller.seekPosition.value = duration.seconds;
   }
 
   void onSeek(int milliseconds) {
     controller
+      ..hoverDx = null
       ..position.value = milliseconds ~/ 1000
       ..onSeekEnd()
       ..seekTo(Duration(milliseconds: milliseconds), isSeek: false);
+  }
+
+  void _onHover(double dx, int seconds) {
+    if (animCtr.isAnimating) return;
+    if (controller.isSeeking.value) return;
+    controller
+      ..hoverDx = _toOuterDx(dx)
+      ..seekPosition.value = seconds
+      ..updatePreviewIndex(seconds);
+  }
+
+  void _onExit() {
+    if (controller.isSeeking.value || controller.hoverDx == null) {
+      return;
+    }
+    controller
+      ..hidePreview()
+      ..hideTaskControls();
   }
 
   @override
@@ -50,8 +82,12 @@ class BottomControl extends StatelessWidget {
     final primary = colorScheme.isLight
         ? colorScheme.inversePrimary
         : colorScheme.primary;
-    final thumbGlowColor = primary.withAlpha(80);
-    final bufferedBarColor = primary.withValues(alpha: 0.4);
+    final thumbGlowColor = PlayerColors.thumbGlow;
+    final bufferedBarColor = PlayerColors.progressBuffered;
+    final enableHover =
+        PlatformUtils.isDesktop &&
+        controller.showSeekPreview &&
+        !controller.isFileSource;
 
     return Padding(
       padding: const .symmetric(horizontal: 10, vertical: 12),
@@ -72,10 +108,10 @@ class BottomControl extends StatelessWidget {
                         progress: controller.progress,
                         buffered: controller.buffered.value,
                         total: controller.duration.value,
-                        progressBarColor: primary,
-                        baseBarColor: const Color(0x33FFFFFF),
+                        progressBarColor: PlayerColors.progressPlayed,
+                        baseBarColor: PlayerColors.progressBase,
                         bufferedBarColor: bufferedBarColor,
-                        thumbColor: primary,
+                        thumbColor: PlayerColors.thumb,
                         thumbGlowColor: thumbGlowColor,
                         barHeight: 3.5,
                         thumbRadius: 7,
@@ -83,6 +119,8 @@ class BottomControl extends StatelessWidget {
                         onDragStart: onDragStart,
                         onDragUpdate: onDragUpdate,
                         onSeek: onSeek,
+                        onHover: enableHover ? _onHover : null,
+                        onExit: enableHover ? _onExit : null,
                       ),
                     ),
                     if (controller.enableBlock &&
