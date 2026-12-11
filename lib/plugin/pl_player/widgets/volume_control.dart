@@ -1,330 +1,150 @@
-import 'dart:async' show Timer;
-
-import 'dart:math' as math;
-
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/player_colors.dart';
-import 'package:flutter/rendering.dart' show RenderProxyBox, BoxHitTestResult;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 桌面底部控制栏音量控件。
 ///
-/// 默认只显示音量按钮；点击后在按钮**正上方**展开竖直音量滑块，再次点击收起。
-/// 展开期间浮层**常驻**：不因鼠标移开、播放器失去悬停而消失；
-/// 同时底部控制栏也常驻（不参与自动隐藏），直到用户主动收起浮层，
-/// 或控制栏被外部强制隐藏（控制栏锁定 / 退出全屏等）。
-/// 右键按钮静音 / 取消静音（同步 isMuted，与 M 键行为一致）。
+/// 图标与水平滑块始终作为右侧控制组的真实布局子项：
+/// - 宽屏 / 普通窗口：图标 + 常驻滑块；
+/// - 极窄窗口 / 桌面 PiP：仅图标，由调用方传入 `sliderWidth = 0`。
+///
+/// 左键、右键图标均为静音/取消静音；滑块拖动期间固定控制栏，避免自动隐藏。
 class VolumeControl extends StatefulWidget {
   const VolumeControl({
     super.key,
     required this.plPlayerController,
     required this.width,
+    required this.sliderWidth,
   });
 
   final PlPlayerController plPlayerController;
+
+  /// 图标命中区宽度（视觉图标固定 18）。
   final double width;
+
+  /// 滑块宽度；0 表示当前形态不显示滑块。
+  final double sliderWidth;
 
   @override
   State<VolumeControl> createState() => _VolumeControlState();
 }
 
-class _VolumeControlState extends State<VolumeControl>
-    with WidgetsBindingObserver {
-  final OverlayPortalController _controller = OverlayPortalController();
-
-  /// 音量浮层与按钮共用同一 tap 组：组外任意位置点击即收起
-  static const int _volumeTapGroup = 7;
-  double _lastVolume = 1.0;
-  bool _closing = false;
+class _VolumeControlState extends State<VolumeControl> {
+  bool _hovering = false;
+  bool _dragging = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  /// 窗口缩放 / 进入退出全屏后重新计算浮层锚点，避免滑块错位或停留在旧位置
-  @override
-  void didChangeMetrics() {
-    if (_controller.isShowing && mounted) {
-      setState(() {});
-    }
-  }
-
-  void _togglePanel() {
-    if (_controller.isShowing) {
-      _closePanel();
-    } else {
-      _controller.show();
-      _closing = false;
-      // 进入音量调节状态：底部控制栏常驻，禁用自动隐藏
-      widget.plPlayerController.volumePanelShowing = true;
-      widget.plPlayerController.volumePanelCloser = _closePanel;
-      setState(() {});
-    }
-  }
-
-  /// 退出音量调节状态：关闭滑块并恢复控制栏原有的自动隐藏机制
-  void _closePanel() {
-    widget.plPlayerController.volumePanelShowing = false;
+    // 旧版浮层可能注册过关闭回调；内联滑块不再需要。
     widget.plPlayerController.volumePanelCloser = null;
-    if (!mounted) {
-      _controller.hide();
-      return;
-    }
-    // WinUI 风格：先播淡出+下移过渡（160ms），结束后再移除浮层
-    setState(() => _closing = true);
-    Timer(const Duration(milliseconds: 160), () {
-      if (!mounted) return;
-      _controller.hide();
-      setState(() => _closing = false);
-    });
-  }
-
-  /// 指针在音量按钮/滑块浮层内时唤醒控制栏；移开后交还原自动隐藏机制
-  void _setAwake(bool awake) {
-    widget.plPlayerController.volumePanelShowing = awake;
   }
 
   void _toggleMute() {
-    final ctr = widget.plPlayerController;
-    final volume = ctr.volume.value;
-    if (volume > 0) {
-      _lastVolume = volume;
-      ctr
-        ..setVolume(0)
-        ..isMuted = true;
-    } else {
-      ctr
-        ..setVolume(_lastVolume > 0 ? _lastVolume : 1.0)
-        ..isMuted = false;
-    }
+    widget.plPlayerController.toggleMute();
+  }
+
+  void _onChangeStart(double value) {
+    _dragging = true;
+    widget.plPlayerController.volumePanelShowing = true;
+    setState(() {});
+  }
+
+  void _onChangeEnd(double value) {
+    _dragging = false;
+    widget.plPlayerController.volumePanelShowing = false;
+    setState(() {});
+  }
+
+  void _setHovering(bool value) {
+    if (_hovering == value) return;
+    setState(() => _hovering = value);
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     widget.plPlayerController.volumePanelShowing = false;
     widget.plPlayerController.volumePanelCloser = null;
-    if (_controller.isShowing) {
-      _controller.hide();
-    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final ctr = widget.plPlayerController;
-    return TapRegion(
-      groupId: _volumeTapGroup,
-      onTapOutside: (_) => _closePanel(),
-      child: OverlayPortal.overlayChildLayoutBuilder(
-        controller: _controller,
-        overlayChildBuilder: (context, info) {
-          final offset = MatrixUtils.transformPoint(
-            info.childPaintTransform,
-            info.childSize.centerRight(Offset.zero),
-          );
-          return _VolumePanel(
-            offset: offset,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: _closing ? 0 : 1),
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.fastOutSlowIn,
-              builder: (context, t, child) => Opacity(
-                opacity: t,
-                child: Transform.translate(
-                  offset: Offset((1 - t) * -8, 0),
-                  child: child,
-                ),
+    final emphasized = _hovering || _dragging;
+    final activeColor = emphasized
+        ? PlayerColors.icon
+        : PlayerColors.secondaryText;
+    final thumbColor = emphasized
+        ? PlayerColors.thumb
+        : PlayerColors.secondaryText;
+
+    return MouseRegion(
+      onEnter: (_) => _setHovering(true),
+      onExit: (_) => _setHovering(false),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Obx(() {
+            final volume = ctr.volume.value;
+            return ComBtn(
+              width: widget.width,
+              height: 30,
+              tooltip: volume <= 0 ? '取消静音' : '静音',
+              icon: Icon(
+                volume <= 0
+                    ? Icons.volume_off
+                    : volume / ctr.maxVolume < 0.5
+                    ? Icons.volume_down
+                    : Icons.volume_up,
+                size: 18,
+                color: PlayerColors.icon,
               ),
-              child: TapRegion(
-                groupId: _volumeTapGroup,
-                onTapOutside: (_) => _closePanel(),
-                child: Container(
-                  width: 140,
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: const BoxDecoration(
-                    color: Color(0xE62B2B2B),
-                    borderRadius: BorderRadius.all(Radius.circular(10)),
+              onTap: _toggleMute,
+              onSecondaryTap: _toggleMute,
+            );
+          }),
+          if (widget.sliderWidth > 0) ...[
+            const SizedBox(width: 8),
+            SizedBox(
+              width: widget.sliderWidth,
+              height: 30,
+              child: SliderTheme(
+                data: SliderThemeData(
+                  trackHeight: 3,
+                  activeTrackColor: activeColor,
+                  inactiveTrackColor: PlayerColors.progressBase,
+                  thumbColor: thumbColor,
+                  overlayColor: PlayerColors.hover,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 4.5,
                   ),
-                  child: Obx(
-                    () {
-                      final volume = ctr.volume.value;
-                      final displayVolume = volume > 0
-                          ? volume
-                          : (_lastVolume > 0 ? _lastVolume : 1.0);
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: SliderTheme(
-                              data: SliderThemeData(
-                                trackHeight: 4,
-                                activeTrackColor: PlayerColors.progressPlayed,
-                                inactiveTrackColor: PlayerColors.progressBase,
-                                thumbColor: PlayerColors.thumb,
-                                overlayColor: PlayerColors.hover,
-                                thumbShape: const RoundSliderThumbShape(
-                                  enabledThumbRadius: 6,
-                                ),
-                                overlayShape: const RoundSliderOverlayShape(
-                                  overlayRadius: 12,
-                                ),
-                              ),
-                              child: Slider(
-                                value: displayVolume
-                                    .clamp(0.0, ctr.maxVolume)
-                                    .toDouble(),
-                                min: 0.0,
-                                max: ctr.maxVolume,
-                                onChanged: (value) {
-                                  if (value == 0 && ctr.volume.value > 0) {
-                                    _lastVolume = ctr.volume.value;
-                                  } else if (value > 0) {
-                                    _lastVolume = value;
-                                  }
-                                  ctr
-                                    ..setVolume(value)
-                                    ..isMuted = value == 0;
-                                },
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          SizedBox(
-                            width: 28,
-                            child: Text(
-                              '${(displayVolume / ctr.maxVolume * 100).round()}',
-                              textAlign: TextAlign.right,
-                              style: const TextStyle(
-                                color: PlayerColors.secondaryText,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 10,
                   ),
                 ),
+                child: Obx(() {
+                  final volume = ctr.volume.value
+                      .clamp(0.0, ctr.maxVolume)
+                      .toDouble();
+                  return Slider(
+                    padding: EdgeInsets.zero,
+                    value: volume,
+                    min: 0.0,
+                    max: ctr.maxVolume,
+                    onChangeStart: _onChangeStart,
+                    onChanged: ctr.setVolume,
+                    onChangeEnd: _onChangeEnd,
+                  );
+                }),
               ),
             ),
-          );
-        },
-        child: MouseRegion(
-          onEnter: (_) => _setAwake(true),
-          child: Obx(
-            () {
-              final volume = ctr.volume.value;
-              return ComBtn(
-                width: widget.width,
-                height: 30,
-                tooltip: _controller.isShowing ? '收起音量（右键静音）' : '音量（右键静音）',
-                icon: Icon(
-                  volume <= 0
-                      ? Icons.volume_off
-                      : volume / ctr.maxVolume < 0.5
-                      ? Icons.volume_down
-                      : Icons.volume_up,
-                  size: 24,
-                  color: PlayerColors.icon,
-                ),
-                onTap: _togglePanel,
-                onSecondaryTap: _toggleMute,
-              );
-            },
-          ),
-        ),
+            const SizedBox(width: 12),
+          ],
+        ],
       ),
     );
-  }
-}
-
-/// 把 overlay 子节点平移到锚点正上方（与音频页音量条同一实现）
-class _VolumePanel extends SingleChildRenderObjectWidget {
-  const _VolumePanel({
-    required this.offset,
-    required Widget super.child,
-  });
-
-  final Offset offset;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) {
-    return _RenderVolumePanel(offset: offset);
-  }
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderVolumePanel renderObject,
-  ) {
-    renderObject.offset = offset;
-  }
-}
-
-class _RenderVolumePanel extends RenderProxyBox {
-  _RenderVolumePanel({required Offset offset}) : _inputOffset = offset;
-
-  Offset _inputOffset;
-
-  set offset(Offset value) {
-    if (_inputOffset == value) return;
-    _inputOffset = value;
-    markNeedsLayout();
-  }
-
-  late Offset _offset;
-
-  @override
-  void performLayout() {
-    final childSize =
-        (child!..layout(
-              const BoxConstraints.tightFor(width: 140, height: 48),
-              parentUsesSize: true,
-            ))
-            .size;
-    size = constraints.biggest;
-    _offset = Offset(
-      math.max(
-        0,
-        math.min(
-          _inputOffset.dx + 8,
-          size.width - childSize.width,
-        ),
-      ),
-      math.max(
-        0,
-        math.min(
-          _inputOffset.dy - childSize.height / 2,
-          size.height - childSize.height,
-        ),
-      ),
-    );
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    super.paint(context, _offset);
-  }
-
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    return result.addWithPaintOffset(
-      offset: _offset,
-      position: position,
-      hitTest: (BoxHitTestResult result, Offset transformed) {
-        assert(transformed == position - _offset);
-        return child!.hitTest(result, position: transformed);
-      },
-    );
-  }
-
-  @override
-  void applyPaintTransform(covariant RenderObject child, Matrix4 transform) {
-    transform.translateByDouble(_offset.dx, _offset.dy, 0.0, 1.0);
   }
 }

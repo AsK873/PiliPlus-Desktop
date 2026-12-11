@@ -69,7 +69,8 @@ class _DesktopListTileState extends State<DesktopListTile> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final selected = widget.selected;
-    final neutralSelection = PlatformUtils.isDesktop &&
+    final neutralSelection =
+        PlatformUtils.isDesktop &&
         !Pref.isPureBlackTheme &&
         (colorScheme.brightness == Brightness.light ||
             Pref.darkThemeColor == DarkThemeColor.standard);
@@ -176,7 +177,7 @@ class _DesktopListTileState extends State<DesktopListTile> {
       cursor: cursor,
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: tile,
+      child: widget.onTap == null ? Opacity(opacity: .45, child: tile) : tile,
     );
 
     if (!widget.showDivider) return tile;

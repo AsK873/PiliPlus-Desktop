@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/theme/app_theme_colors.dart';
@@ -50,10 +51,12 @@ class SavePanel extends StatefulWidget {
         pageBuilder: (context, animation, secondaryAnimation) {
           return SavePanel(upMid: upMid, item: item);
         },
-        transitionDuration: const Duration(milliseconds: 255),
+        transitionDuration: MotionTokens.durationFromPlatform(
+          MotionTokens.panel,
+        ),
         transitionBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(
-            opacity: animation.drive(CurveTween(curve: Curves.easeInOut)),
+            opacity: animation.drive(CurveTween(curve: MotionTokens.enter)),
             child: child,
           );
         },
@@ -362,9 +365,12 @@ class _SavePanelState extends State<SavePanel> {
                   borderRadius: const .all(.circular(12)),
                 ),
                 child: AnimatedSize(
-                  curve: Curves.easeInOut,
+                  curve: MotionTokens.enter,
                   alignment: .topCenter,
-                  duration: const Duration(milliseconds: 255),
+                  duration: MotionTokens.durationOf(
+                    context,
+                    MotionTokens.panel,
+                  ),
                   child: Column(
                     mainAxisSize: .min,
                     crossAxisAlignment: .start,

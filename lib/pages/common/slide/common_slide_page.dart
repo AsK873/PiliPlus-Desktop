@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/gestures.dart' show HorizontalDragGestureRecognizer;
@@ -42,7 +43,9 @@ mixin CommonSlideMixin<T extends CommonSlidePage> on State<T>, TickerProvider {
     if (enableSlide) {
       _animController = AnimationController(
         vsync: this,
-        reverseDuration: const Duration(milliseconds: 500),
+        reverseDuration: MotionTokens.reduceMotionFromPlatform()
+            ? Duration.zero
+            : MotionTokens.panel,
       );
       _slideDragGestureRecognizer =
           SlideDragGestureRecognizer(
@@ -108,7 +111,13 @@ mixin CommonSlideMixin<T extends CommonSlidePage> on State<T>, TickerProvider {
         100) {
       Get.back();
     } else {
-      _animController.reverse();
+      _animController.animateBack(
+        0,
+        duration: MotionTokens.reduceMotionFromPlatform()
+            ? Duration.zero
+            : MotionTokens.panel,
+        curve: MotionTokens.enter,
+      );
     }
     _downDx = null;
   }

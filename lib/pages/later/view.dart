@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_search_box.dart';
@@ -295,12 +296,12 @@ class _LaterPageState extends State<LaterPage>
             appBar: widget.hideAppBar
                 ? null
                 : _searchActive
-                    ? GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onTap: _closeSearch,
-                        child: appBar,
-                      )
-                    : appBar,
+                ? GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _closeSearch,
+                    child: appBar,
+                  )
+                : appBar,
             fab: Padding(
               padding: .only(
                 right: kFloatingActionButtonMargin + padding.right,
@@ -312,7 +313,11 @@ class _LaterPageState extends State<LaterPage>
                         offset: _baseCtr.isPlayAll.value
                             ? Offset.zero
                             : const Offset(0.75, 0),
-                        duration: const Duration(milliseconds: 120),
+                        duration: MotionTokens.durationOf(
+                          context,
+                          MotionTokens.hover,
+                        ),
+                        curve: MotionTokens.move,
                         child: GestureDetector(
                           onHorizontalDragDown: (details) =>
                               _baseCtr.dx = details.localPosition.dx,

@@ -52,9 +52,30 @@ jobs:
         shell: pwsh
         run: lib/scripts/patch.ps1 windows
 
-      - name: Build Windows
+      - name: Build verified Windows release
+        shell: pwsh
+        run: |
+          flutter build windows --release --no-pub --dart-define-from-file=pili_release.json
+          lib/scripts/verify-release.ps1 `
+            -ReleaseDir build/windows/x64/runner/Release `
+            -ExpectedVersion "${{ env.version }}" `
+            -GenerateManifest `
+            -BuildId "${{ github.run_id }}-${{ github.run_attempt }}" `
+            -GitCommit "${{ github.sha }}" `
+            -BuildDir . `
+            -Flutter flutter
+
+      - name: Build Windows installer
         run: |
           fastforge package --platform windows --targets exe --flutter-build-args="dart-define-from-file=pili_release.json,no-pub" --skip-clean
+
+      - name: Verify final Windows artifacts
+        shell: pwsh
+        run: |
+          lib/scripts/verify-release.ps1 `
+            -ReleaseDir build/windows/x64/runner/Release `
+            -ExpectedVersion "${{ env.version }}" `
+            -RequireManifest
 
       - name: Prepare Upload
         run: |

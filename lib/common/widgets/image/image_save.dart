@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
@@ -22,7 +23,9 @@ void imageSaveDialog({
 }) {
   Get.key.currentState!.push(
     PublishRoute(
-      transitionDuration: const Duration(milliseconds: 200),
+      transitionDuration: MotionTokens.durationFromPlatform(
+        const Duration(milliseconds: 200),
+      ),
       pageBuilder: (context, animation, secondaryAnimation) {
         final colorScheme = ColorScheme.of(context);
         final imgWidth = MediaQuery.sizeOf(context).shortestSide - 16;

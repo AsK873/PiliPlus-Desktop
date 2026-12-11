@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
@@ -145,10 +146,11 @@ class _HomePageState extends CommonPageState<HomePage>
           final showSearchBar = showTopBar.value;
           return AnimatedOpacity(
             opacity: showSearchBar ? 1 : 0,
-            duration: const Duration(milliseconds: 300),
+            duration: MotionTokens.durationOf(context, MotionTokens.control),
+            curve: MotionTokens.enter,
             child: AnimatedContainer(
-              curve: Curves.easeInOutCubicEmphasized,
-              duration: const Duration(milliseconds: 500),
+              curve: MotionTokens.enter,
+              duration: MotionTokens.durationOf(context, MotionTokens.panel),
               height: showSearchBar ? Style.topBarHeight : 0,
               padding: padding,
               child: child,

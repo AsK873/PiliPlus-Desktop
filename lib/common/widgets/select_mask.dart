@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,9 +7,11 @@ Widget selectMask(
   bool checked, {
   BorderRadiusGeometry borderRadius = Style.mdRadius,
 }) {
+  final duration = MotionTokens.durationFromPlatform(MotionTokens.menu);
   return AnimatedOpacity(
     opacity: checked ? 1 : 0,
-    duration: const Duration(milliseconds: 200),
+    duration: duration,
+    curve: MotionTokens.enter,
     child: Container(
       alignment: Alignment.center,
       decoration: BoxDecoration(
@@ -16,9 +19,9 @@ Widget selectMask(
         color: Colors.black.withValues(alpha: 0.6),
       ),
       child: AnimatedScale(
-        scale: checked ? 1 : 0,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
+        scale: checked ? 1 : 0.96,
+        duration: duration,
+        curve: MotionTokens.enter,
         child: Container(
           width: 34,
           height: 34,

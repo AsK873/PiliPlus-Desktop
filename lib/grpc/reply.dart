@@ -11,11 +11,25 @@ abstract final class ReplyGrpc {
   static bool antiGoodsReply = Pref.antiGoodsReply;
   static bool blockAtOnlyReply = Pref.blockAtOnlyReply;
   static int? blockReplyAtCount = Pref.blockReplyAtCount;
-  static RegExp replyRegExp = RegExp(
+
+  /// 安全编译评论正文正则。
+  ///
+  /// 本地设置/配置导入可能带入非法表达式；这里失败即视为「未启用」，
+  /// 避免在 `ReplyGrpc` 首次使用时抛出 FormatException 影响评论加载。
+  static (RegExp, bool) _safeReplyRegExp(String pattern) {
+    if (pattern.isEmpty) return (RegExp(r'^$'), false);
+    try {
+      return (RegExp(pattern, caseSensitive: false), true);
+    } catch (_) {
+      return (RegExp(r'^$'), false);
+    }
+  }
+
+  static final (RegExp, bool) _replyFilter = _safeReplyRegExp(
     Pref.banWordForReply,
-    caseSensitive: false,
   );
-  static bool enableFilter = replyRegExp.pattern.isNotEmpty;
+  static RegExp replyRegExp = _replyFilter.$1;
+  static bool enableFilter = _replyFilter.$2;
 
   // static Future replyInfo({required int rpid}) {
   //   return _request(
@@ -51,7 +65,7 @@ abstract final class ReplyGrpc {
     if (reply.root != reply.parent) {
       int? colon;
       for (int i = 0; i < message.length; i++) {
-        if (message.codeUnitAt(i) == 0x3A /* `:` */) {
+        if (message.codeUnitAt(i) == 0x3A /* `:` */ ) {
           colon = i;
           break;
         }

@@ -7,8 +7,8 @@
 // 说明：本文件不修改、不替换上述既有实现，仅被
 //   DesktopCard / DesktopListTile / DesktopSection 引用。
 // =============================================================
-import 'package:PiliPlus/common/widgets/desktop/winui_section.dart'
-    show WinUi;
+import 'package:PiliPlus/common/motion.dart';
+import 'package:PiliPlus/common/widgets/desktop/winui_section.dart' show WinUi;
 import 'package:material_ui/material_ui.dart';
 
 abstract final class DesktopTokens {
@@ -76,8 +76,12 @@ abstract final class DesktopTokens {
   static const double selectedAlpha = .55;
 
   /// 悬停/选中态过渡时长与曲线（HoverCard：120ms fastOutSlowIn）
-  static const Duration hoverDuration = Duration(milliseconds: 120);
-  static const Curve curve = Curves.fastOutSlowIn;
+  ///
+  /// Kept as DesktopTokens aliases for existing call sites. New code should
+  /// use [MotionTokens.hover] / [MotionTokens.move] directly.
+  static const Duration hoverDuration = MotionTokens.hover;
+  static const Curve curve = MotionTokens.move;
+  static const Curve hoverCurve = MotionTokens.move;
 
   // ===== 语义色（只取 ColorScheme，天然兼容纯黑主题覆写） =====
 
@@ -143,10 +147,12 @@ abstract final class DesktopTokens {
   static const double sidePanelScale = 1.2;
 
   /// 右栏栅格：把 4px 基准间距按右栏系数放大（12 → 14、16 → 19 …）。
-  static double sidePanelSp(double base) => (base * sidePanelScale).roundToDouble();
+  static double sidePanelSp(double base) =>
+      (base * sidePanelScale).roundToDouble();
 
   /// 右栏字号：把设计基准字号按右栏系数放大（13 → 16、18 → 22 …）。
-  static double sidePanelFs(double base) => (base * sidePanelScale).roundToDouble();
+  static double sidePanelFs(double base) =>
+      (base * sidePanelScale).roundToDouble();
 
   /// UP 主头像直径（基准 44 → 53）。
   static final double sidePanelAvatarSize = sidePanelSp(44);

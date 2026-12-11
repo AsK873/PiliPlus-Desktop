@@ -124,7 +124,7 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
   void _initSize() {
     _reset();
     _imageSize = applyBoxFit(
-      .scaleDown,
+      .contain,
       widget.childSize,
       widget.containerSize,
     ).destination;
@@ -240,10 +240,16 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
 
     double endScale;
     if (_scale == widget.minScale) {
-      endScale = widget.maxScale * 0.6;
-      if (endScale <= widget.minScale) {
-        endScale = widget.maxScale;
-      }
+      // Fit 小于 100% 时双击放大到原图尺寸；Fit 已经是 100% 时保持 Fit。
+      final imageWidth = _imageSize.width;
+      final originalScale = imageWidth > 0 && widget.childSize.width > 0
+          ? widget.childSize.width / imageWidth
+          : 1.0;
+      endScale = clampDouble(
+        math.max(widget.minScale, math.min(widget.maxScale, originalScale)),
+        widget.minScale,
+        widget.maxScale,
+      );
     } else {
       endScale = widget.minScale;
     }
@@ -473,7 +479,14 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
       child: ClipRect(
         child: Transform(
           transform: _matrix,
-          child: widget.child,
+          child: SizedBox(
+            width: _imageSize.width,
+            height: _imageSize.height,
+            child: FittedBox(
+              fit: BoxFit.fill,
+              child: widget.child,
+            ),
+          ),
         ),
       ),
     );

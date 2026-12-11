@@ -18,6 +18,7 @@
 import 'dart:async';
 import 'dart:io' show File, Platform;
 
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/colored_box_transition.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/gesture/image_horizontal_drag_gesture_recognizer.dart';
@@ -166,9 +167,9 @@ class _GalleryViewerState extends State<GalleryViewer>
     });
 
     _animateController = AnimationController(
-      duration: const Duration(
-        milliseconds: 750,
-      ), // reverse only if value <= 0.2
+      duration: MotionTokens.reduceMotionFromPlatform()
+          ? Duration.zero
+          : const Duration(milliseconds: 320),
       vsync: this,
     );
 
@@ -279,8 +280,14 @@ class _GalleryViewerState extends State<GalleryViewer>
     if (!_animateController.isDismissed) {
       if (_animateController.value > 0.2) {
         Get.back();
+      } else if (MotionTokens.reduceMotionFromPlatform()) {
+        _animateController.value = 0;
       } else {
-        _animateController.reverse();
+        _animateController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 320),
+          curve: MotionTokens.enter,
+        );
       }
     }
   }

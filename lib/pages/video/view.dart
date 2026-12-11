@@ -123,7 +123,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   bool get isFullScreen =>
       videoDetailController.plPlayerController.isFullScreen.value;
 
-
   bool get _shouldShowSeasonPanel {
     if (videoDetailController.isFileSource ||
         isPortrait ||
@@ -1434,8 +1433,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               fontWeight: .w600,
             ),
         unselectedLabelStyle:
-            (TabBarTheme.of(context).unselectedLabelStyle ??
-                    const TextStyle())
+            (TabBarTheme.of(context).unselectedLabelStyle ?? const TextStyle())
                 .copyWith(
                   fontSize: 13,
                   fontWeight: .w400,
@@ -1896,7 +1894,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return KeepAliveWrapper(child: child);
   }
 
-  Widget get seasonPanel {    final videoDetail = ugcIntroController.videoDetail.value;
+  Widget get seasonPanel {
+    final videoDetail = ugcIntroController.videoDetail.value;
     return KeepAliveWrapper(
       child: Column(
         children: [
@@ -2076,6 +2075,32 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return null;
   }
 
+  /// 当前视频所属合集 section / episode；以实际播放 cid 为准，兼容分P。
+  ({int sectionIndex, ugc.EpisodeItem episode})? get _currentSeasonPosition {
+    final videoDetail = ugcIntroController.videoDetail.value;
+    final sections = videoDetail.ugcSeason?.sections;
+    if (sections == null || sections.isEmpty) {
+      return null;
+    }
+    final currentCid = videoDetailController.cid.value;
+    if (currentCid == 0) {
+      return null;
+    }
+    for (var i = 0; i < sections.length; i++) {
+      final episodes = sections[i].episodes;
+      if (episodes == null) continue;
+      for (final episode in episodes) {
+        final matched =
+            episode.cid == currentCid ||
+            (episode.pages?.any((page) => page.cid == currentCid) ?? false);
+        if (matched) {
+          return (sectionIndex: i, episode: episode);
+        }
+      }
+    }
+    return null;
+  }
+
   /// 桌面右栏「播放列表」独立区域（分P / 合集通用）：
   ///
   /// - **固定高度**（取「可视高度的 38%」与 [_kSeasonPlaylistMaxHeight] 的较小值，
@@ -2101,10 +2126,18 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     if (!isSeason && !hasParts) {
       return null;
     }
+    final currentSeasonPosition = isSeason ? _currentSeasonPosition : null;
+    final seasonSections = videoDetail.ugcSeason?.sections;
+    final currentSectionIndex =
+        currentSeasonPosition?.sectionIndex ??
+        (isSeason ? videoDetailController.seasonIndex.value : 0);
+    final safeSectionIndex = seasonSections == null || seasonSections.isEmpty
+        ? 0
+        : currentSectionIndex.clamp(0, seasonSections.length - 1).toInt();
+    final currentEpisodeCid = currentSeasonPosition?.episode.cid;
     final String? seasonTitle = _currentSeasonTitle;
     // 合集 + 分P 的嵌套展示仍保留；不再做合集外层折叠。
-    final bool enableNestedPages =
-        isSeason && hasParts && seasonTitle != null;
+    final bool enableNestedPages = isSeason && hasParts && seasonTitle != null;
     // 面板 key 只由上下文/列表结构决定，不包含当前分P cid：
     // 同一视频切换分P时保留面板状态；换视频/合集或列表结构变化时重建控制器。
     final String playlistPanelKey = isSeason
@@ -2142,26 +2175,19 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   ? ugcIntroController
                   : null,
               type: isSeason ? EpisodeType.season : EpisodeType.part,
-              initialTabIndex: isSeason
-                  ? videoDetailController.seasonIndex.value
-                  : 0,
+              initialTabIndex: isSeason ? safeSectionIndex : 0,
               cover: videoDetailController.cover.value,
               seasonId: isSeason ? videoDetail.ugcSeason!.id : null,
-              list: isSeason
-                  ? videoDetail.ugcSeason!.sections!
-                  : [videoDetail.pages!],
+              list: isSeason ? seasonSections! : [videoDetail.pages!],
               bvid: videoDetailController.bvid,
               aid: videoDetailController.aid,
               cid: isSeason
-                  ? (videoDetailController.seasonCid ?? 0)
+                  ? (currentEpisodeCid ??
+                        videoDetailController.seasonCid ??
+                        videoDetailController.cid.value)
                   : videoDetailController.cid.value,
               isReversed: isSeason
-                  ? ugcIntroController
-                        .videoDetail
-                        .value
-                        .ugcSeason!
-                        .sections![videoDetailController.seasonIndex.value]
-                        .isReversed
+                  ? seasonSections![safeSectionIndex].isReversed
                   : videoDetail.isPageReversed,
               onChangeEpisode: videoDetailController.isUgc
                   ? ugcIntroController.onChangeEpisode
@@ -2280,10 +2306,21 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
     final videoDetail = ugcIntroController.videoDetail.value;
     if (isSeason) {
-      // reverse season
-      final item = videoDetail
-          .ugcSeason!
-          .sections![videoDetailController.seasonIndex.value];
+      // reverse season：以实际当前 cid 所在 section 为准，而不是默认第 0 段。
+      final sections = videoDetail.ugcSeason!.sections!;
+      final currentPosition = _currentSeasonPosition;
+      final sectionIndex =
+          (currentPosition?.sectionIndex ??
+                  videoDetailController.seasonIndex.value)
+              .clamp(0, sections.length - 1)
+              .toInt();
+      if (videoDetailController.seasonIndex.value != sectionIndex) {
+        videoDetailController.seasonIndex.value = sectionIndex;
+      }
+      if (currentPosition != null) {
+        videoDetailController.seasonCid = currentPosition.episode.cid;
+      }
+      final item = sections[sectionIndex];
       item
         ..isReversed = !item.isReversed
         ..episodes = item.episodes!.reversed.toList();
@@ -2295,13 +2332,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           ..cid.refresh();
       } else {
         // switch to first episode
-        final episode = ugcIntroController
-            .videoDetail
-            .value
-            .ugcSeason!
-            .sections![videoDetailController.seasonIndex.value]
-            .episodes!
-            .first;
+        final episode = sections[sectionIndex].episodes!.first;
         if (episode.cid != videoDetailController.cid.value) {
           ugcIntroController.onChangeEpisode(episode);
           videoDetailController.seasonCid = episode.cid;

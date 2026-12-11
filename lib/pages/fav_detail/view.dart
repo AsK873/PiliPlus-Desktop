@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
@@ -73,7 +74,11 @@ class _FavDetailPageState extends State<FavDetailPage> with GridMixin {
                         offset: _favDetailController.isPlayAll.value
                             ? Offset.zero
                             : const Offset(0.75, 0),
-                        duration: const Duration(milliseconds: 120),
+                        duration: MotionTokens.durationOf(
+                          context,
+                          MotionTokens.hover,
+                        ),
+                        curve: MotionTokens.move,
                         child: GestureDetector(
                           onHorizontalDragDown: (details) =>
                               _favDetailController.dx =

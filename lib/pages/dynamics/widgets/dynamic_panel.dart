@@ -12,6 +12,17 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DynamicPanel extends StatelessWidget {
+  static const _videoPreviewTypes = {
+    'DYNAMIC_TYPE_AV',
+    'DYNAMIC_TYPE_UGC_SEASON',
+    'DYNAMIC_TYPE_PGC_UNION',
+    'DYNAMIC_TYPE_PGC',
+    'DYNAMIC_TYPE_LIVE',
+    'DYNAMIC_TYPE_LIVE_RCMD',
+    'DYNAMIC_TYPE_MEDIALIST',
+    'DYNAMIC_TYPE_COURSES_SEASON',
+  };
+
   final DynamicItemModel item;
   final bool isDetail;
   final ValueChanged<Object>? onRemove;
@@ -60,23 +71,21 @@ class DynamicPanel extends StatelessWidget {
 
     void showMore() => _imageSaveDialog(context, authorWidget.morePanel);
 
+    final dynWidgets = dynContent(
+      context,
+      theme: theme,
+      isSave: isSave,
+      isDetail: isDetail,
+      item: item,
+      floor: 1,
+    );
+
     final child = Material(
       type: MaterialType.transparency,
       child: InkWell(
-        onTap:
-            isDetail &&
-                !const {
-                  'DYNAMIC_TYPE_AV',
-                  'DYNAMIC_TYPE_UGC_SEASON',
-                  'DYNAMIC_TYPE_PGC_UNION',
-                  'DYNAMIC_TYPE_PGC',
-                  'DYNAMIC_TYPE_LIVE',
-                  'DYNAMIC_TYPE_LIVE_RCMD',
-                  'DYNAMIC_TYPE_MEDIALIST',
-                  'DYNAMIC_TYPE_COURSES_SEASON',
-                }.contains(item.type)
-            ? null
-            : () => PageUtils.pushDynDetail(item),
+        // 详情页内不再由整张卡片承担导航：AV/PGC/LIVE 等外层点击会错误跳转；
+        // 保留子按钮、链接与视频预览自己的手势。信息流（isDetail=false）不变。
+        onTap: isDetail ? null : () => PageUtils.pushDynDetail(item),
         // 桌面端长按 = 无动作（更多操作仍由下方右键 onSecondaryTap 提供）
         onLongPress: PlatformUtils.isMobile ? showMore : null,
         onSecondaryTap: PlatformUtils.isMobile ? null : showMore,
@@ -90,14 +99,21 @@ class DynamicPanel extends StatelessWidget {
             ),
             if (item.modules.moduleDispute case final moduleDispute?)
               _buildDispute(theme, moduleDispute),
-            ...dynContent(
-              context,
-              theme: theme,
-              isSave: isSave,
-              isDetail: isDetail,
-              item: item,
-              floor: 1,
-            ),
+            // dynContent 的第 1 项固定是 module（视频/直播/合集预览）。
+            // 详情页只给这块内容加独立手势，卡片空白与文本区不再导航。
+            for (int i = 0; i < dynWidgets.length; i++)
+              if (isDetail &&
+                  !isSave &&
+                  i == 1 &&
+                  _videoPreviewTypes.contains(item.type) &&
+                  item.modules.moduleDynamic?.major?.blocked == null)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => PageUtils.pushDynDetail(item),
+                  child: dynWidgets[i],
+                )
+              else
+                dynWidgets[i],
             const SizedBox(height: 2),
             if (!isDetail) ...[
               if (item.modules.moduleInteraction case ModuleInteraction(

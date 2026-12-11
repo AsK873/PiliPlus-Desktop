@@ -95,6 +95,7 @@ abstract final class SettingBoxKey {
       cdnSpeedTest = 'cdnSpeedTest',
       horizontalPreview = 'horizontalPreview',
       banWordForReply = 'banWordForReply',
+      commentUsernameFilterRules = 'commentUsernameFilterRules',
       banWordForZone = 'banWordForZone',
       savedRcmdTip = 'savedRcmdTip',
       openInBrowser = 'openInBrowser',
@@ -173,6 +174,7 @@ abstract final class SettingBoxKey {
       isWindowMaximized = 'isWindowMaximized',
       showWindowTitleBar = 'showWindowTitleBar',
       desktopVolume = 'desktopVolume',
+      isMuted = 'isMuted',
       showTrayIcon = 'showTrayIcon',
       uiScale = 'uiScale',
           // PiP 是否锁定视频宽高比（默认 true ＝ 保持既有等比缩放行为）

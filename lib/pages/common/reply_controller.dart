@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show MainListReply, ReplyInfo, SubjectControl, Mode;
@@ -8,6 +10,7 @@ import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/video/reply_new/view.dart';
+import 'package:PiliPlus/utils/comment_username_filter.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/reply_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -16,7 +19,8 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
-abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
+abstract class ReplyController<R> extends CommonListController<R, ReplyInfo>
+    implements CommentUsernameFilterRefreshable {
   ReplyController({int count = -1}) : count = RxInt(count);
 
   late final RxInt count;
@@ -31,6 +35,18 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
   SubjectControl? subjectControl;
   FeedPaginationReply? paginationReply;
   late bool hasUpTop = false;
+
+  /// 首页/单次加载最多连续跳过多少个「被本地规则完全过滤」的服务端分页。
+  /// 仅用于避免极端规则导致一次打开就串行请求整个评论区；
+  /// 未命中该分支时行为与原先完全一致。
+  static const int _maxAutoLoadPages = 5;
+
+  /// 最近一次服务端返回的原始列表长度（过滤前）；-1 表示本次请求没有拿到列表。
+  int _lastRawPageLength = -1;
+
+  bool _autoLoading = false;
+
+  Timer? _filterReloadTimer;
 
   @override
   bool? get hasFooter => true;
@@ -48,6 +64,18 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
     final cacheSortType = Pref.replySortType;
     sortType = cacheSortType.obs;
     mode = cacheSortType == .time ? Mode.MAIN_LIST_TIME : Mode.MAIN_LIST_HOT;
+    CommentUsernameFilterStore.addChangeListener(this);
+  }
+
+  /// 规则变更后（防抖）重新拉取当前列表：
+  /// 使「新增规则立即隐藏」「停用/删除规则立即恢复」对已打开的评论区生效。
+  @override
+  void onUsernameFilterRulesChanged() {
+    if (isClosed) return;
+    _filterReloadTimer?.cancel();
+    _filterReloadTimer = Timer(const Duration(milliseconds: 350), () {
+      if (!isClosed) onReload();
+    });
   }
 
   @override
@@ -84,6 +112,53 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
     subjectControl = null;
     paginationReply = null;
     return super.onRefresh();
+  }
+
+  /// 用户名规则在这里生效：只影响本地展示，不改服务器数据。
+  ///
+  /// 过滤发生在 `CommonListController` 的判空/分页判断之后，
+  /// 因此不会把「过滤后为空」误判成「服务端没有更多」。
+  @override
+  List<ReplyInfo> filterList(List<ReplyInfo> dataList) {
+    _lastRawPageLength = dataList.length;
+    final filter = CommentUsernameFilter.load();
+    if (!filter.isActive) return dataList;
+
+    final result = <ReplyInfo>[];
+    for (final reply in dataList) {
+      if (filter.shouldHide(reply)) continue;
+      if (reply.replies.isNotEmpty) {
+        // 主列表里的楼中楼预览同样按用户名隐藏。
+        reply.replies.removeWhere(filter.shouldHide);
+      }
+      result.add(reply);
+    }
+    return result;
+  }
+
+  /// 在原有分页逻辑之上补一层保护：若一页评论被本地规则全部过滤，
+  /// 但服务端还有下一页，则继续请求下一页，避免列表直接显示「还没有评论」。
+  /// 非空页/服务端真正结束时立即返回，与原行为一致。
+  @override
+  Future<void> queryData([bool isRefresh = true]) async {
+    if (_autoLoading) return;
+    _autoLoading = true;
+    try {
+      var refresh = isRefresh;
+      var autoLoaded = 0;
+      while (true) {
+        _lastRawPageLength = -1;
+        await super.queryData(refresh);
+        if (isEnd || _lastRawPageLength <= 0) return;
+        final data = loadingState.value.dataOrNull;
+        if (data != null && data.isNotEmpty) return;
+        if (autoLoaded >= _maxAutoLoadPages) return;
+        autoLoaded++;
+        refresh = false;
+      }
+    } finally {
+      _autoLoading = false;
+    }
   }
 
   // 排序搜索评论
@@ -254,6 +329,7 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
 
   @override
   void onClose() {
+    _filterReloadTimer?.cancel();
     savedReplies.clear();
     super.onClose();
   }

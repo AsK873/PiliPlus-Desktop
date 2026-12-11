@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/animated_multi_height.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,9 +22,9 @@ class ExpandablePanel extends StatelessWidget {
       alignment: .topLeft,
       firstChild: collapsed,
       secondChild: expanded,
-      sizeCurve: Curves.linear,
+      sizeCurve: MotionTokens.enter,
       crossFadeState: expand ? .showSecond : .showFirst,
-      duration: const Duration(milliseconds: 300),
+      duration: MotionTokens.durationOf(context, MotionTokens.panel),
     );
   }
 }

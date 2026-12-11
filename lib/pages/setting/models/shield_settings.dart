@@ -1,5 +1,8 @@
 import 'package:PiliPlus/grpc/reply.dart';
+import 'package:PiliPlus/models/user/comment_username_rule.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/widgets/comment_username_filter_dialog.dart';
+import 'package:PiliPlus/utils/comment_username_filter.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -9,6 +12,26 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 List<SettingsModel> get shieldSettings => [
+  NormalModel(
+    title: '用户名关键词过滤',
+    getSubtitle: () => _usernameFilterSubtitle(CommentUsernameRuleType.keyword),
+    leading: const Icon(Icons.text_fields),
+    onTap: (context, setState) => showCommentUsernameFilterDialog(
+      context,
+      type: CommentUsernameRuleType.keyword,
+      onChanged: setState,
+    ),
+  ),
+  NormalModel(
+    title: '用户名正则过滤',
+    getSubtitle: () => _usernameFilterSubtitle(CommentUsernameRuleType.regex),
+    leading: const Icon(Icons.code),
+    onTap: (context, setState) => showCommentUsernameFilterDialog(
+      context,
+      type: CommentUsernameRuleType.regex,
+      onChanged: setState,
+    ),
+  ),
   const SwitchModel(
     title: '屏蔽仅包含 @ 的评论',
     subtitle: '仅当评论内容只由 @ 和空白组成时屏蔽',
@@ -24,6 +47,19 @@ List<SettingsModel> get shieldSettings => [
     onTap: _showReplyAtBlockDialog,
   ),
 ];
+
+String _usernameFilterSubtitle(CommentUsernameRuleType type) {
+  final rules = CommentUsernameFilterStore.loadAll()
+      .where((rule) => rule.type == type)
+      .toList(growable: false);
+  if (rules.isEmpty) return '点击添加';
+  final enabled = rules.where((rule) => rule.enabled).length;
+  final preview = rules.map((rule) => rule.pattern).join('、');
+  final shortPreview = preview.length > 32
+      ? '${preview.substring(0, 32)}…'
+      : preview;
+  return '${rules.length} 条（启用 $enabled）：$shortPreview';
+}
 
 String _replyAtBlockSubtitle() {
   final count = Pref.blockReplyAtCount;

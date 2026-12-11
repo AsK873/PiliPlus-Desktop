@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models/common/home_tab_type.dart';
@@ -76,6 +77,7 @@ class HomeController extends GetxController
       initialIndex: max(0, this.tabs.indexOf(HomeTabType.rcmd)),
       length: this.tabs.length,
       vsync: this,
+      animationDuration: MotionTokens.durationFromPlatform(MotionTokens.menu),
     );
   }
 

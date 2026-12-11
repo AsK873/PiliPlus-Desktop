@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_card_colors.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -209,6 +210,7 @@ class VideoCardHMemberVideo extends StatelessWidget {
   }
 
   Widget content(BuildContext context, ThemeData theme) {
+    final metaColor = VideoCardColors.metaColor(theme.colorScheme.brightness);
     final isCurr =
         fromViewAid == videoItem.param ||
         (videoItem.bvid != null && videoItem.bvid == bvid);
@@ -239,7 +241,7 @@ class VideoCardHMemberVideo extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               height: 1,
-              color: theme.colorScheme.outline,
+              color: metaColor,
               overflow: TextOverflow.clip,
             ),
           ),
@@ -250,10 +252,12 @@ class VideoCardHMemberVideo extends StatelessWidget {
               StatWidget(
                 type: StatType.play,
                 value: videoItem.stat.view,
+                color: metaColor,
               ),
               StatWidget(
                 type: StatType.danmaku,
                 value: videoItem.stat.danmu,
+                color: metaColor,
               ),
             ],
           ),

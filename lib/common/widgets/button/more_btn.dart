@@ -26,9 +26,21 @@ Widget moreTextButton({
   if (padding != null) {
     child = Padding(padding: padding, child: child);
   }
-  return GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: child,
+  return Builder(
+    builder: (context) {
+      final colorScheme = ColorScheme.of(context);
+      return Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(4),
+          splashFactory: NoSplash.splashFactory,
+          hoverColor: colorScheme.onSurface.withValues(alpha: .04),
+          focusColor: colorScheme.onSurface.withValues(alpha: .06),
+          highlightColor: colorScheme.onSurface.withValues(alpha: .04),
+          child: child,
+        ),
+      );
+    },
   );
 }

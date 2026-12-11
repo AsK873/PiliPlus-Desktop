@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
@@ -893,11 +894,22 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                                 return const SizedBox.shrink();
                               }
                               return AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 160),
+                                duration: MotionTokens.durationOf(
+                                  context,
+                                  MotionTokens.control,
+                                ),
+                                switchInCurve: MotionTokens.enter,
+                                switchOutCurve: MotionTokens.exitCurve,
                                 transitionBuilder: (child, animation) {
-                                  return ScaleTransition(
-                                    scale: animation,
-                                    child: child,
+                                  return FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: const Offset(0, .06),
+                                        end: Offset.zero,
+                                      ).animate(animation),
+                                      child: child,
+                                    ),
                                   );
                                 },
                                 child: Text(
@@ -1099,7 +1111,8 @@ class _LiveDanmakuState extends State<LiveDanmaku> {
         opacity: plPlayerController.enableShowLiveDanmaku.value
             ? plPlayerController.danmakuOpacity.value
             : 0,
-        duration: const Duration(milliseconds: 100),
+        duration: MotionTokens.durationOf(context, MotionTokens.control),
+        curve: MotionTokens.enter,
         child: DanmakuScreen<DanmakuExtra>(
           createdController: (e) {
             widget.liveRoomController.danmakuController =

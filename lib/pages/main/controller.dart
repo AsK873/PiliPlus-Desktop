@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/grpc/dyn.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -86,6 +87,9 @@ class MainController extends GetxController
             vsync: this,
             initialIndex: selectedIndex.value,
             length: navigationBars.length,
+            animationDuration: MotionTokens.durationFromPlatform(
+              MotionTokens.menu,
+            ),
           )
         : PageController(initialPage: selectedIndex.value);
 

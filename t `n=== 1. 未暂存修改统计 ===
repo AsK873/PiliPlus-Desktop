@@ -1,0 +1,108 @@
+warning: in the working copy of 'lib/common/theme/app_theme_colors.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/common/widgets/desktop/desktop_list_tile.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/common/widgets/desktop/desktop_search_box.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/common/widgets/desktop/desktop_search_panel.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/common/widgets/desktop/desktop_side_bar.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/common/widgets/desktop/desktop_tokens.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/common/widgets/image_grid/image_grid_view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/common/widgets/image_viewer/comment_image_preview.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/main.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/models/common/theme/dark_theme_color.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/article/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/article/widgets/opus_content.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/audio/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/common/dyn/repost_list/widgets/item.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/common/publish/common_rich_text_pub_page.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/dynamics/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/dynamics/widgets/content_panel.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/dynamics/widgets/rich_node_panel.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/dynamics/widgets/vote.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/episode_panel/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/fav/note/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/fav/pgc/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/fav_panel/popover.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/fav_panel/widgets.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/follow/widgets/follow_item.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/member/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/member/widget/user_info_card.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/member_contribute/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/pgc/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/pgc_review/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/search_result/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/video/introduction/pgc/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/video/introduction/ugc/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/video/medialist/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/video/member/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/video/reply/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/video/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/video/widgets/header_control.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/pages/whisper_detail/widget/chat_item.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/plugin/pl_player/view/view.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/plugin/pl_player/view/widgets.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/plugin/pl_player/widgets/app_bar_ani.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/plugin/pl_player/widgets/bottom_control.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/plugin/pl_player/widgets/common_btn.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/plugin/pl_player/widgets/play_pause_btn.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/plugin/pl_player/widgets/volume_control.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/utils/theme_utils.dart', LF will be replaced by CRLF the next time Git touches it
+ .github/workflows/win_x64.yml                      |  14 [32m+[m[31m-[m
+ .gitignore                                         |   1 [32m+[m
+ android/app/build.gradle.kts                       |   1 [32m+[m
+ assets/linux/DEBIAN/control                        |   2 [32m+[m[31m-[m
+ lib/common/theme/app_theme_colors.dart             |  15 [32m+[m[31m-[m
+ lib/common/widgets/desktop/desktop_list_tile.dart  |  14 [32m+[m[31m-[m
+ lib/common/widgets/desktop/desktop_search_box.dart |  18 [32m+[m[31m-[m
+ .../widgets/desktop/desktop_search_panel.dart      |  25 [32m+[m[31m-[m
+ lib/common/widgets/desktop/desktop_side_bar.dart   |  39 [32m++[m[31m-[m
+ lib/common/widgets/desktop/desktop_tokens.dart     |  29 [32m+[m[31m-[m
+ lib/common/widgets/image_grid/image_grid_view.dart |  39 [32m+++[m
+ .../image_viewer/comment_image_preview.dart        | 288 [32m++[m[31m------------------[m
+ lib/main.dart                                      |  10 [32m+[m[31m-[m
+ lib/models/common/theme/dark_theme_color.dart      |  18 [32m+[m[31m-[m
+ lib/pages/article/view.dart                        |  39 [32m++[m[31m-[m
+ lib/pages/article/widgets/opus_content.dart        |  57 [32m+++[m[31m-[m
+ lib/pages/audio/view.dart                          |  25 [32m+[m[31m-[m
+ lib/pages/common/dyn/repost_list/widgets/item.dart |   1 [32m+[m
+ .../common/publish/common_rich_text_pub_page.dart  |  55 [32m++[m[31m--[m
+ lib/pages/dynamics/view.dart                       |  13 [32m+[m[31m-[m
+ lib/pages/dynamics/widgets/content_panel.dart      |   1 [32m+[m
+ lib/pages/dynamics/widgets/rich_node_panel.dart    |  18 [32m++[m
+ lib/pages/dynamics/widgets/vote.dart               |  32 [32m++[m[31m-[m
+ lib/pages/episode_panel/view.dart                  |  15 [32m+[m[31m-[m
+ lib/pages/fav/note/view.dart                       |   9 [32m+[m[31m-[m
+ lib/pages/fav/pgc/view.dart                        |   9 [32m+[m[31m-[m
+ lib/pages/fav_panel/popover.dart                   |  17 [32m+[m[31m-[m
+ lib/pages/fav_panel/widgets.dart                   |  24 [32m+[m[31m-[m
+ lib/pages/follow/widgets/follow_item.dart          |   8 [32m+[m[31m-[m
+ lib/pages/main/view.dart                           |  17 [32m+[m[31m-[m
+ lib/pages/member/view.dart                         |  15 [32m+[m[31m-[m
+ lib/pages/member/widget/user_info_card.dart        |  69 [32m++++[m[31m-[m
+ lib/pages/member_contribute/view.dart              |   9 [32m+[m[31m-[m
+ lib/pages/pgc/view.dart                            |  13 [32m+[m[31m-[m
+ lib/pages/pgc_review/view.dart                     |  13 [32m+[m[31m-[m
+ lib/pages/search/controller.dart                   |  17 [32m++[m
+ lib/pages/search/view.dart                         |   6 [32m+[m
+ lib/pages/search/widgets/search_text.dart          |   3 [32m+[m
+ lib/pages/search_result/view.dart                  |   9 [32m+[m[31m-[m
+ lib/pages/setting/models/style_settings.dart       |   1 [31m-[m
+ lib/pages/video/introduction/pgc/view.dart         |   8 [32m+[m[31m-[m
+ lib/pages/video/introduction/ugc/view.dart         |   7 [32m+[m[31m-[m
+ lib/pages/video/medialist/view.dart                |   4 [32m+[m[31m-[m
+ lib/pages/video/member/view.dart                   |   4 [32m+[m[31m-[m
+ lib/pages/video/reply/view.dart                    |   8 [32m+[m[31m-[m
+ lib/pages/video/view.dart                          |   2 [32m+[m
+ lib/pages/video/widgets/header_control.dart        | 291 [32m++++++++++++[m[31m---------[m
+ lib/pages/whisper_detail/widget/chat_item.dart     |  23 [32m+[m[31m-[m
+ lib/plugin/pl_player/view/view.dart                |  65 [32m+++[m[31m--[m
+ lib/plugin/pl_player/view/widgets.dart             |   6 [32m+[m[31m-[m
+ lib/plugin/pl_player/widgets/app_bar_ani.dart      |   7 [32m+[m[31m-[m
+ lib/plugin/pl_player/widgets/bottom_control.dart   |  11 [32m+[m[31m-[m
+ lib/plugin/pl_player/widgets/common_btn.dart       |  41 [32m++[m[31m-[m
+ lib/plugin/pl_player/widgets/play_pause_btn.dart   |   3 [32m+[m[31m-[m
+ lib/plugin/pl_player/widgets/volume_control.dart   | 140 [32m+++++[m[31m-----[m
+ lib/utils/storage.dart                             |  17 [32m++[m
+ lib/utils/storage_pref.dart                        |  15 [32m+[m[31m-[m
+ lib/utils/theme_utils.dart                         |  93 [32m++++++[m[31m-[m
+ pubspec.yaml                                       |   2 [32m+[m[31m-[m
+ windows/packaging/exe/make_config.yaml             |   2 [32m+[m[31m-[m
+ 60 files changed, 1099 insertions(+), 658 deletions(-)

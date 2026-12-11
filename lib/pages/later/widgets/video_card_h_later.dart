@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_card_colors.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -176,10 +177,12 @@ class VideoCardHLater extends StatelessWidget {
   }
 
   Widget content(BuildContext context, ThemeData theme) {
+    final metaColor = VideoCardColors.metaColor(theme.colorScheme.brightness);
     final isPgc = videoItem.isPgc == true && videoItem.bangumi != null;
     Widget stat = StatWidget(
       type: StatType.play,
       value: videoItem.stat?.view,
+      color: metaColor,
     );
     return Expanded(
       child: Stack(
@@ -232,7 +235,7 @@ class VideoCardHLater extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         height: 1,
-                        color: theme.colorScheme.outline,
+                        color: metaColor,
                         overflow: TextOverflow.clip,
                       ),
                     ),
@@ -244,6 +247,7 @@ class VideoCardHLater extends StatelessWidget {
                         StatWidget(
                           type: StatType.danmaku,
                           value: videoItem.stat?.danmaku,
+                          color: metaColor,
                         ),
                       ],
                     ),

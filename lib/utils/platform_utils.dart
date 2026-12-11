@@ -9,5 +9,8 @@ abstract final class PlatformUtils {
       Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
   @pragma("vm:platform-const")
+  static final bool isWindows = Platform.isWindows;
+
+  @pragma("vm:platform-const")
   static final bool isDarwin = Platform.isIOS || Platform.isMacOS;
 }

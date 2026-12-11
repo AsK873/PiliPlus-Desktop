@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_search_panel.dart';
@@ -77,6 +79,9 @@ class _MainAppState extends PopScopeState<MainApp>
 
   /// 桌面顶栏的搜索浮层是否展开
   bool _searchPanelOpen = false;
+
+  /// 非首页已发起 /search 导航，防止快速连按 Ctrl+K 重复入栈。
+  bool _searchRouteOpening = false;
 
   /// 桌面「私信 / 消息」面板（覆盖层，非路由页）。
   ///
@@ -187,7 +192,6 @@ class _MainAppState extends PopScopeState<MainApp>
   void initState() {
     super.initState();
     addObserverMobile(this);
-
 
     if (Platform.isMacOS) {
       HardwareKeyboard.instance.addHandler(_handleKeyEvent);
@@ -556,8 +560,8 @@ class _MainAppState extends PopScopeState<MainApp>
         if (_mainController.showBottomBar case final showBottomBar?) {
           return Obx(
             () => AnimatedSlide(
-              curve: Curves.easeInOutCubicEmphasized,
-              duration: const Duration(milliseconds: 500),
+              curve: MotionTokens.enter,
+              duration: MotionTokens.durationOf(context, MotionTokens.panel),
               offset: Offset(0, showBottomBar.value ? 0 : 1),
               child: bottomNav,
             ),
@@ -880,58 +884,73 @@ class _MainAppState extends PopScopeState<MainApp>
                             if (!state.visible) {
                               return const SizedBox.shrink();
                             }
-                            return Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                // 透明遮罩：覆盖整个背景，但**挖空搜索框**所在矩形。
-                                // 点搜索框不取消；点浮层不取消（浮层自身吸收点击）；
-                                // 点其余任何位置都收起浮层。
-                                Positioned(
-                                  top: 0,
-                                  left: 0,
-                                  right: 0,
-                                  height: DesktopTopBar.searchTop,
-                                  child: _searchDismissBarrier(),
+                            return TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0, end: 1),
+                              duration: MotionTokens.durationOf(
+                                context,
+                                MotionTokens.hover,
+                              ),
+                              curve: MotionTokens.enter,
+                              builder: (context, t, child) => Opacity(
+                                opacity: t,
+                                child: Transform.translate(
+                                  offset: Offset(0, (1 - t) * 4),
+                                  child: child,
                                 ),
-                                Positioned(
-                                  top:
-                                      DesktopTopBar.searchTop +
-                                      DesktopTopBar.searchHeight,
-                                  left: 0,
-                                  right: 0,
-                                  bottom: 0,
-                                  child: _searchDismissBarrier(),
-                                ),
-                                Positioned(
-                                  top: DesktopTopBar.searchTop,
-                                  left: 0,
-                                  right:
-                                      DesktopTopBar.searchWidth +
-                                      DesktopTopBar.paddingH,
-                                  height: DesktopTopBar.searchHeight,
-                                  child: _searchDismissBarrier(),
-                                ),
-                                Positioned(
-                                  top: DesktopTopBar.searchTop,
-                                  right: 0,
-                                  width: DesktopTopBar.paddingH,
-                                  height: DesktopTopBar.searchHeight,
-                                  child: _searchDismissBarrier(),
-                                ),
-                                // 浮层：锚定在搜索框正下方，右边缘与搜索框一致
-                                Positioned(
-                                  top: DesktopTopBar.height + 1,
-                                  right: DesktopTopBar.paddingH,
-                                  child: DesktopSearchPanel(
-                                    state: state,
-                                    onSelect: (word) {
-                                      _closeSearch();
-                                      desktopSearch(word);
-                                    },
-                                    onClose: _closeSearch,
+                              ),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  // 透明遮罩：覆盖整个背景，但**挖空搜索框**所在矩形。
+                                  // 点搜索框不取消；点浮层不取消（浮层自身吸收点击）；
+                                  // 点其余任何位置都收起浮层。
+                                  Positioned(
+                                    top: 0,
+                                    left: 0,
+                                    right: 0,
+                                    height: DesktopTopBar.searchTop,
+                                    child: _searchDismissBarrier(),
                                   ),
-                                ),
-                              ],
+                                  Positioned(
+                                    top:
+                                        DesktopTopBar.searchTop +
+                                        DesktopTopBar.searchHeight,
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 0,
+                                    child: _searchDismissBarrier(),
+                                  ),
+                                  Positioned(
+                                    top: DesktopTopBar.searchTop,
+                                    left: 0,
+                                    right:
+                                        DesktopTopBar.searchWidth +
+                                        DesktopTopBar.paddingH,
+                                    height: DesktopTopBar.searchHeight,
+                                    child: _searchDismissBarrier(),
+                                  ),
+                                  Positioned(
+                                    top: DesktopTopBar.searchTop,
+                                    right: 0,
+                                    width: DesktopTopBar.paddingH,
+                                    height: DesktopTopBar.searchHeight,
+                                    child: _searchDismissBarrier(),
+                                  ),
+                                  // 浮层：锚定在搜索框正下方，右边缘与搜索框一致
+                                  Positioned(
+                                    top: DesktopTopBar.height + 1,
+                                    right: DesktopTopBar.paddingH,
+                                    child: DesktopSearchPanel(
+                                      state: state,
+                                      onSelect: (word) {
+                                        _closeSearch();
+                                        desktopSearch(word);
+                                      },
+                                      onClose: _closeSearch,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             );
                           },
                         )
@@ -984,12 +1003,35 @@ class _MainAppState extends PopScopeState<MainApp>
     if (PlatformUtils.isDesktop && context.showNavbar) {
       child = DesktopShortcuts(
         mainController: _mainController,
-        onSearch: () => setState(() => _searchPanelOpen = true),
+        onSearch: () => unawaited(_openSearch()),
         child: child,
       );
     }
 
     return child;
+  }
+
+  /// 首页沿用顶栏搜索浮层；非首页回退到既有 /search 页面。
+  Future<void> _openSearch() async {
+    if (_showDesktopTopBar) {
+      setState(() => _searchPanelOpen = true);
+      return;
+    }
+
+    // 非首页可能残留首页浮层状态；先清理，避免搜索页返回后仍处于展开态。
+    if (_searchPanelOpen) _closeSearch();
+
+    // 搜索页已在栈顶 / 导航进行中：避免快速连按或重复入栈。
+    if (_searchRouteOpening || Get.currentRoute == '/search') {
+      return;
+    }
+
+    _searchRouteOpening = true;
+    try {
+      await Get.toNamed('/search');
+    } finally {
+      _searchRouteOpening = false;
+    }
   }
 
   /// 收起搜索浮层：回到「输入为空」状态并退出输入状态
@@ -1080,6 +1122,19 @@ class _DesktopContentAreaState extends State<_DesktopContentArea>
     parent: _controller,
     curve: Curves.easeOutCubic,
   );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = MotionTokens.reduceMotion(context);
+    final target = MotionTokens.durationOf(context, _duration);
+    if (_controller.duration != target) {
+      _controller.duration = target;
+    }
+    if (reduce && _controller.isAnimating) {
+      _controller.value = 1.0;
+    }
+  }
 
   @override
   void didUpdateWidget(covariant _DesktopContentArea oldWidget) {

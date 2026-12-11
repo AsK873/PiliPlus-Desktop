@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/custom_arc.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_tokens.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -51,8 +52,7 @@ class _ActionItemState extends State<ActionItem> {
   bool _hover = false;
 
   /// 是否启用桌面 UI Kit 配色（移动端即使传入也不会生效）
-  bool get _useDesktopTokens =>
-      widget.desktopTokens && PlatformUtils.isDesktop;
+  bool get _useDesktopTokens => widget.desktopTokens && PlatformUtils.isDesktop;
 
   /// 未选中态的 icon / 文字色：桌面端跟着 Hover 从次级文字色提亮到主文字色
   Color _idleColor(ColorScheme colorScheme) => _useDesktopTokens
@@ -153,9 +153,19 @@ class _ActionItemState extends State<ActionItem> {
     );
     if (hasText) {
       return AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        transitionBuilder: (child, animation) =>
-            ScaleTransition(scale: animation, child: child),
+        duration: MotionTokens.durationOf(context, MotionTokens.control),
+        switchInCurve: MotionTokens.enter,
+        switchOutCurve: MotionTokens.exitCurve,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, .06),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
         child: child,
       );
     }
