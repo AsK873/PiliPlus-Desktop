@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart';
 import 'package:PiliPlus/common/widgets/color_palette.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -189,7 +190,8 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
     final currentColor = ctr.currentColor.value;
     return AnimatedHeightWidgetExt(
       expand: !ctr.dynamicColor.value,
-      duration: const Duration(milliseconds: 200),
+      curve: MotionTokens.enter,
+      duration: MotionTokens.durationOf(context, MotionTokens.menu),
       child: Wrap(
         spacing: 22,
         runSpacing: 18,

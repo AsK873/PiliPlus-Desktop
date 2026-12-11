@@ -15,4 +15,6 @@ enum BottomControlType {
   qa,
   aiTranslate,
   volume,
+  danmakuToggle,
+  danmakuSettings,
 }

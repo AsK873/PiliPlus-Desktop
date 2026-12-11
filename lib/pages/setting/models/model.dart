@@ -249,10 +249,21 @@ SettingsModel getBanWordModel({
             TextButton(
               child: const Text('保存'),
               onPressed: () {
+                // 先校验再关闭弹窗：非法正则不落库、不改变现有过滤配置。
+                final RegExp regExp;
+                try {
+                  regExp = RegExp(editValue, caseSensitive: false);
+                } on FormatException catch (e) {
+                  SmartDialog.showToast('正则语法错误：${e.message}');
+                  return;
+                } catch (e) {
+                  SmartDialog.showToast('正则语法错误：$e');
+                  return;
+                }
                 Get.back();
                 banWord = editValue;
                 setState();
-                onChanged(RegExp(banWord, caseSensitive: false));
+                onChanged(regExp);
                 SmartDialog.showToast('已保存');
                 GStorage.setting.put(key, banWord);
               },

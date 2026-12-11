@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/fractionally_sized_box.dart';
+import 'package:PiliPlus/common/widgets/image_viewer/desktop_image_preview.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/gallery_viewer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero_dialog_route.dart';
 import 'package:PiliPlus/grpc/im.dart';
@@ -34,7 +37,7 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/url_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,6 +48,39 @@ abstract final class PageUtils {
     return .fromLTRB(offset.dx, offset.dy, offset.dx, 0);
   }
 
+  @visibleForTesting
+  static bool canUseDesktopImageView(
+    List<SourceModel> imgList, {
+    bool? windows,
+  }) {
+    if (!(windows ?? PlatformUtils.isWindows) || imgList.isEmpty) return false;
+    return imgList.every(_isDesktopStaticNetworkSource);
+  }
+
+  static bool _isDesktopStaticNetworkSource(SourceModel source) {
+    if (source.sourceType != SourceType.networkImage) return false;
+    if (source.liveUrl?.isNotEmpty == true) return false;
+    final uri = Uri.tryParse(source.url);
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+  }
+
+  @visibleForTesting
+  static List<DesktopPreviewImage> desktopPreviewImages(
+    List<SourceModel> imgList,
+  ) {
+    return imgList
+        .map(
+          (source) => DesktopPreviewImage(
+            url: source.url,
+            width: source.width,
+            height: source.height,
+          ),
+        )
+        .toList(growable: false);
+  }
+
   static Future<void> imageView({
     int initialPage = 0,
     required List<SourceModel> imgList,
@@ -52,6 +88,27 @@ abstract final class PageUtils {
     ValueChanged<int>? onPageChanged,
     String tag = '',
   }) {
+    final context = Get.key.currentContext;
+    if (context != null && canUseDesktopImageView(imgList)) {
+      final completer = Completer<void>();
+      final resolvedQuality = quality ?? GlobalData().imgQuality;
+      final session = showDesktopImagePreview(
+        context,
+        images: desktopPreviewImages(imgList),
+        initialIndex: initialPage,
+        options: DesktopPreviewOptions(
+          host: DesktopPreviewHost.heroRoute,
+          heroTags: [for (final source in imgList) '${source.url}$tag'],
+          displayQuality: resolvedQuality,
+          onPageChanged: onPageChanged,
+        ),
+        onClosed: () {
+          if (!completer.isCompleted) completer.complete();
+        },
+      );
+      if (!session.isOpen && !completer.isCompleted) completer.complete();
+      return completer.future;
+    }
     return Get.key.currentState!.push<void>(
       HeroDialogRoute(
         pageBuilder: (context, animation, secondaryAnimation) => GalleryViewer(
@@ -175,7 +232,9 @@ abstract final class PageUtils {
       useSafeArea: true,
       isScrollControlled: true,
       // 移动端保持原有宽度约束不变
-      constraints: BoxConstraints(maxWidth: min(640, context.mediaQueryShortestSide)),
+      constraints: BoxConstraints(
+        maxWidth: min(640, context.mediaQueryShortestSide),
+      ),
       builder: (BuildContext context) {
         final maxChildSize = context.mediaQuerySize.isPortrait ? 0.7 : 1.0;
         return DraggableScrollableSheet(
@@ -256,7 +315,8 @@ abstract final class PageUtils {
             height: initial.height,
             // 期望高度**每次布局**重算（与 positionBuilder 同源），
             // 避免窗口变高后面板仍被打开时刻的高度冻结（只减不增）。
-            preferredHeight: () => _favPanelLayout(overlayBox, anchorBox).height,
+            preferredHeight: () =>
+                _favPanelLayout(overlayBox, anchorBox).height,
           ),
         ),
       ],
@@ -632,7 +692,10 @@ abstract final class PageUtils {
             ),
           );
         },
-        transitionDuration: const Duration(milliseconds: 350),
+        transitionDuration: MotionTokens.durationOf(
+          context,
+          MotionTokens.panel,
+        ),
         transitionBuilder: (context, animation, secondaryAnimation, child) {
           final begin = context.isPortrait
               ? const Offset(0.0, 1.0)
@@ -642,7 +705,7 @@ abstract final class PageUtils {
               Tween<Offset>(
                 begin: begin,
                 end: Offset.zero,
-              ).chain(CurveTween(curve: Curves.easeInOut)),
+              ).chain(CurveTween(curve: MotionTokens.enter)),
             ),
             child: child,
           );

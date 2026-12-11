@@ -3,6 +3,7 @@ import 'dart:convert' show jsonDecode;
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart';
 import 'package:PiliPlus/http/live.dart';
@@ -390,10 +391,15 @@ class LiveRoomController extends GetxController {
 
   void _scrollToBottom([_]) {
     if (scrollController.hasClients) {
+      final target = scrollController.position.maxScrollExtent;
+      if (MotionTokens.reduceMotionFromPlatform()) {
+        scrollController.jumpTo(target);
+        return;
+      }
       scrollController.animateTo(
-        scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.linearToEaseOut,
+        target,
+        duration: MotionTokens.panel,
+        curve: MotionTokens.enter,
       );
     }
   }

@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/theme/playlist_colors.dart';
@@ -157,12 +155,46 @@ class _EpisodePanelState extends State<EpisodePanel>
       ? widget.list[_currentTabIndex.value].episodes
       : widget.list[_currentTabIndex.value];
 
+  String get _currentCountLabel => _hasCurrentItem
+      ? '${_currentItemIndex + 1}/${_getCurrEpisodes.length}'
+      : '${_getCurrEpisodes.length} 项';
+
   // item
   late int _currentItemIndex;
-  int get _findCurrentItemIndex => max(
-    0,
-    _getCurrEpisodes.indexWhere((item) => item.cid == widget.cid),
-  );
+  bool _hasCurrentItem = false;
+  int _currentVideoTabIndex = 0;
+
+  List<ugc.BaseEpisodeItem> _episodesAt(int tabIndex) =>
+      widget.type == EpisodeType.season
+      ? widget.list[tabIndex].episodes
+      : widget.list[tabIndex];
+
+  bool _episodeMatchesCid(ugc.BaseEpisodeItem item, int cid) {
+    if (item.cid == cid) {
+      return true;
+    }
+    if (item is ugc.EpisodeItem) {
+      return item.pages?.any((page) => page.cid == cid) ?? false;
+    }
+    return false;
+  }
+
+  /// 在合集全部 section 中查找当前播放视频。
+  /// 同时匹配 episode cid 与其 pages cid，避免分P找不到 episode。
+  ({int tabIndex, int itemIndex})? _resolveCurrentItemPosition() {
+    if (widget.cid == 0) {
+      return null;
+    }
+    for (var tab = 0; tab < widget.list.length; tab++) {
+      final episodes = _episodesAt(tab);
+      for (var index = 0; index < episodes.length; index++) {
+        if (_episodeMatchesCid(episodes[index], widget.cid)) {
+          return (tabIndex: tab, itemIndex: index);
+        }
+      }
+    }
+    return null;
+  }
 
   late final List<bool> _isReversed;
   late final List<ScrollController> _itemScrollController;
@@ -195,21 +227,49 @@ class _EpisodePanelState extends State<EpisodePanel>
   @override
   void didUpdateWidget(EpisodePanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 只同步当前播放项，用于高亮/序号；不再因播放项、布局或重建自动滚动。
-    _currentItemIndex = _findCurrentItemIndex;
+    // 当前视频变化、合集异步加载完成或调用方修正 tab 时重新同步。
+    final shouldResync =
+        oldWidget.cid != widget.cid ||
+        oldWidget.list.length != widget.list.length ||
+        oldWidget.initialTabIndex != widget.initialTabIndex;
+    if (!shouldResync) return;
+
+    final resolved = _resolveCurrentItemPosition();
+    if (resolved == null) {
+      // 找不到当前视频时不伪装成第一项。
+      _hasCurrentItem = false;
+      _currentItemIndex = 0;
+      return;
+    }
+
+    _hasCurrentItem = true;
+    _currentItemIndex = resolved.itemIndex;
+    _currentVideoTabIndex = resolved.tabIndex;
+    if (_tabController.length == widget.list.length &&
+        _tabController.index != resolved.tabIndex) {
+      _tabController.index = resolved.tabIndex;
+    }
+    _currentTabIndex.value = resolved.tabIndex;
   }
 
   @override
   void initState() {
     super.initState();
-    final initialTab = _tabMemory[_panelMemoryKey] ?? widget.initialTabIndex;
+    final resolved = _resolveCurrentItemPosition();
+    // 当前视频位置优先于历史 tab 记忆，避免记忆把播放列表拉回旧 section。
+    final initialTab =
+        resolved?.tabIndex ??
+        _tabMemory[_panelMemoryKey] ??
+        widget.initialTabIndex;
     _tabController = TabController(
       initialIndex: initialTab,
       length: widget.list.length,
       vsync: this,
     )..addListener(listener);
 
-    _currentItemIndex = _findCurrentItemIndex;
+    _hasCurrentItem = resolved != null;
+    _currentItemIndex = resolved?.itemIndex ?? 0;
+    _currentVideoTabIndex = resolved?.tabIndex ?? initialTab;
     _itemScrollController = List.generate(
       widget.list.length,
       (i) {
@@ -323,13 +383,24 @@ class _EpisodePanelState extends State<EpisodePanel>
     return _buildBody(theme, 0, _getCurrEpisodes);
   }
 
-  double _calcItemOffset(int index) {
-    final episodes = _getCurrEpisodes;
+  double _calcItemOffset(int index, [int? tabIndex]) {
+    final episodes = _episodesAt(tabIndex ?? _currentTabIndex.value);
     double offset = 0;
     for (var i = 0; i < index; i++) {
       offset += _calcItemHeight(episodes[i]);
     }
     return offset + 7;
+  }
+
+  /// 倒序视图下，当前项相对内容顶部的距离：
+  /// reverse 列表的第一个数据项在底部，第 i 项上方是 i+1..last 的项。
+  double _calcReverseItemOffset(int index, int tabIndex) {
+    final episodes = _episodesAt(tabIndex);
+    double offset = 7;
+    for (var i = index + 1; i < episodes.length; i++) {
+      offset += _calcItemHeight(episodes[i]);
+    }
+    return offset;
   }
 
   double _calcItemHeight(ugc.BaseEpisodeItem episode) {
@@ -347,7 +418,7 @@ class _EpisodePanelState extends State<EpisodePanel>
     int tabIndex,
     List<ugc.BaseEpisodeItem> episodes,
   ) {
-    final isCurrTab = tabIndex == widget.initialTabIndex;
+    final isCurrTab = _hasCurrentItem && tabIndex == _currentVideoTabIndex;
     final showNestedPages = showTitle || widget.enableNestedPages;
     return KeepAliveWrapper(
       child: CustomScrollView(
@@ -358,7 +429,8 @@ class _EpisodePanelState extends State<EpisodePanel>
           SliverPadding(
             padding: EdgeInsets.only(
               top: 7,
-              bottom: widget.bottomPadding ??
+              bottom:
+                  widget.bottomPadding ??
                   MediaQuery.viewPaddingOf(context).bottom + 100,
             ),
             sliver: showNestedPages
@@ -529,9 +601,9 @@ class _EpisodePanelState extends State<EpisodePanel>
 
               widget.onChangeEpisode(episode).then((res) {
                 if (res) {
-                  if (!showTitle) {
-                    _currentItemIndex = index;
-                  }
+                  _hasCurrentItem = true;
+                  _currentVideoTabIndex = _currentTabIndex.value;
+                  _currentItemIndex = index;
                   if (widget.type == EpisodeType.season) {
                     try {
                       Get.find<VideoDetailController>(
@@ -695,12 +767,21 @@ class _EpisodePanelState extends State<EpisodePanel>
     if (res.isSuccess) {
       SmartDialog.showToast('${subscribed ? '取消' : ''}订阅成功');
       _favState?.value = Success(!subscribed);
-      widget.ugcIntroController?.seasonFavState[widget.seasonId] =
-          !subscribed;
+      widget.ugcIntroController?.seasonFavState[widget.seasonId] = !subscribed;
     } else {
       res.toast();
     }
   }
+
+  /// 标题栏定位按钮：滚动到当前播放项，不触发视频切换。
+  Widget get _locateButton => iconButton(
+    size: 30,
+    iconSize: 18,
+    tooltip: '定位当前',
+    iconColor: Theme.of(context).colorScheme.outline,
+    icon: const Icon(Icons.gps_fixed_outlined),
+    onPressed: _hasCurrentItem ? _jumpToCurrent : null,
+  );
 
   /// 播放列表菜单按钮：保留原「排序/视图」按钮的位置，图标改为 `⋮`。
   Widget get _menuButton => Builder(
@@ -788,11 +869,12 @@ class _EpisodePanelState extends State<EpisodePanel>
       ..add((
         label: '跳至底部',
         onTap: () => _animToTopOrBottom(top: false),
-      ))
-      ..add((label: '跳至当前', onTap: _jumpToCurrent));
+      ));
+    if (_hasCurrentItem) {
+      items.add((label: '跳至当前', onTap: _jumpToCurrent));
+    }
     // 5)~6) 正序 / 倒序播放（原 `_buildReverseBtn`：与原工具栏同一渲染条件）
-    if (widget.isSupportReverse == true &&
-        tabIndex == widget.initialTabIndex) {
+    if (widget.isSupportReverse == true && tabIndex == widget.initialTabIndex) {
       items
         ..add((label: '正序播放', onTap: () => _setReversePlay(false)))
         ..add((label: '倒序播放', onTap: () => _setReversePlay(true)));
@@ -817,16 +899,28 @@ class _EpisodePanelState extends State<EpisodePanel>
 
   /// 跳至当前（复用原工具栏按钮的实现）
   Future<void> _jumpToCurrent() async {
-    final currentTabIndex = _currentTabIndex.value;
-    if (currentTabIndex != widget.initialTabIndex) {
-      _tabController.animateTo(widget.initialTabIndex);
+    if (!_hasCurrentItem || !mounted) return;
+    final targetTab = _currentVideoTabIndex;
+    if (_currentTabIndex.value != targetTab) {
+      _tabController.animateTo(targetTab);
       await Future.pause(const Duration(milliseconds: 225));
+      if (!mounted) return;
     }
-    if (!mounted) {
-      return;
+
+    final controller = _itemScrollController[targetTab];
+    // TabBarView 的目标 tab 可能尚未完成 build；等待一帧并做有限次重试。
+    for (var attempt = 0; attempt < 4 && !controller.hasClients; attempt++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
     }
-    _itemScrollController[widget.initialTabIndex].animTo(
-      _calcItemOffset(_currentItemIndex),
+    if (!controller.hasClients) return;
+
+    final maxExtent = controller.position.maxScrollExtent;
+    final targetOffset = _isReversed[targetTab]
+        ? maxExtent - _calcReverseItemOffset(_currentItemIndex, targetTab)
+        : _calcItemOffset(_currentItemIndex, targetTab);
+    controller.animTo(
+      targetOffset.clamp(0.0, maxExtent).toDouble(),
       duration: const Duration(milliseconds: 200),
     );
   }
@@ -865,19 +959,28 @@ class _EpisodePanelState extends State<EpisodePanel>
                 const SizedBox(width: 8),
                 Obx(
                   () => Text(
-                    '${_currentItemIndex + 1}/${_getCurrEpisodes.length}',
+                    _currentCountLabel,
                     style: theme.textTheme.bodyMedium,
                   ),
                 ),
+                const SizedBox(width: 4),
+                _locateButton,
               ],
             ),
           )
         else
-          Obx(
-            () => Text(
-              '选集 ${_currentItemIndex + 1}/${_getCurrEpisodes.length}',
-              style: theme.textTheme.bodyMedium,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Obx(
+                () => Text(
+                  '选集 $_currentCountLabel',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              const SizedBox(width: 4),
+              _locateButton,
+            ],
           ),
         // 说明：原工具栏左侧的 5 个功能按钮（订阅 / 跳至顶部 / 跳至底部 /
         // 跳至当前 / 正序·倒序播放）与最右侧的排序视图按钮，**全部收进右侧

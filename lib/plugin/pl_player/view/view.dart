@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/cropped_image.dart';
@@ -266,7 +267,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 100),
+      duration: MotionTokens.reduceMotionFromPlatform()
+          ? Duration.zero
+          : const Duration(milliseconds: 100),
     );
     videoController = plPlayerController.videoController!;
 
@@ -692,7 +695,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     value: e.lang,
                     child: Text(
                       e.title!,
-                      style: const TextStyle(color: PlayerColors.icon, fontSize: 13),
+                      style: const TextStyle(
+                        color: PlayerColors.icon,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),
@@ -748,7 +754,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                         e.lanDoc ?? e.lan,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const .new(color: PlayerColors.icon, fontSize: 13),
+                        style: const .new(
+                          color: PlayerColors.icon,
+                          fontSize: 13,
+                        ),
                       ),
                     );
                   }),
@@ -795,7 +804,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     onTap: () => plPlayerController.setPlaybackSpeed(speed),
                     child: Text(
                       "${speed}X",
-                      style: const TextStyle(color: PlayerColors.icon, fontSize: 13),
+                      style: const TextStyle(
+                        color: PlayerColors.icon,
+                        fontSize: 13,
+                      ),
                       semanticsLabel: "$speed倍速",
                     ),
                   ),
@@ -871,7 +883,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     child: Text(
                       item.newDesc ?? '',
                       style: enabled
-                          ? const TextStyle(color: PlayerColors.icon, fontSize: 13)
+                          ? const TextStyle(
+                              color: PlayerColors.icon,
+                              fontSize: 13,
+                            )
                           : const TextStyle(
                               color: Color(0x62FFFFFF),
                               fontSize: 13,
@@ -898,7 +913,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         height: 30,
         tooltip: isFullScreen ? '退出全屏' : '全屏',
         icon: isFullScreen
-            ? const Icon(Icons.fullscreen_exit, size: 24, color: PlayerColors.icon)
+            ? const Icon(
+                Icons.fullscreen_exit,
+                size: 24,
+                color: PlayerColors.icon,
+              )
             : const Icon(Icons.fullscreen, size: 24, color: PlayerColors.icon),
         onTap: () =>
             plPlayerController.triggerFullScreen(status: !isFullScreen),
@@ -908,10 +927,45 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         ),
       ),
 
-      /// 音量：默认只显示按钮，点击展开滑块、再次点击收起；右键静音/取消静音
+      /// 音量：桌面端内联图标 + 自适应宽度滑块；极窄窗口/PiP 仅图标。
+      /// 左右键均为静音/取消静音，拖动期间控制栏常驻。
       BottomControlType.volume => VolumeControl(
         plPlayerController: plPlayerController,
         width: widgetWidth,
+        sliderWidth: _volumeSliderWidth,
+      ),
+
+      /// 弹幕显示开关：与顶栏开关共用 HeaderControlState.toggleDanmaku()。
+      BottomControlType.danmakuToggle => Obx(() {
+        final enable = plPlayerController.enableShowDanmaku.value;
+        return ComBtn(
+          width: widgetWidth,
+          height: 30,
+          tooltip: enable ? '关闭弹幕' : '开启弹幕',
+          icon: Icon(
+            enable ? CustomIcons.dm_on : CustomIcons.dm_off,
+            size: 22,
+            color: PlayerColors.icon,
+          ),
+          onTap: () {
+            _headerControlState?.toggleDanmaku();
+          },
+        );
+      }),
+
+      /// 弹幕设置：复用顶栏的 HeaderControlState.showSetDanmaku()。
+      BottomControlType.danmakuSettings => ComBtn(
+        width: widgetWidth,
+        height: 30,
+        tooltip: '弹幕设置',
+        icon: const Icon(
+          CustomIcons.dm_settings,
+          size: 22,
+          color: PlayerColors.icon,
+        ),
+        onTap: () {
+          _headerControlState?.showSetDanmaku();
+        },
       ),
 
       /// 网页全屏：播放器铺满当前程序窗口，不进入系统级全屏；再次点击恢复原布局
@@ -921,7 +975,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         height: 30,
         tooltip: isFullScreen ? '退出全屏' : '网页全屏',
         icon: isFullScreen
-            ? const Icon(Icons.close_fullscreen, size: 24, color: PlayerColors.icon)
+            ? const Icon(
+                Icons.close_fullscreen,
+                size: 24,
+                color: PlayerColors.icon,
+              )
             : const Icon(Icons.fit_screen, size: 24, color: PlayerColors.icon),
         onTap: () => plPlayerController.triggerFullScreen(
           status: !isFullScreen,
@@ -932,27 +990,43 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
     final isNotFileSource = !plPlayerController.isFileSource;
 
+    // 竖屏 PiP 可用宽度过窄：底栏不再加弹幕开关/设置，避免整行被明显压缩；
+    // 该形态下顶栏仍保留弹幕设置入口，二者互补、不会重复。
+    final showBottomDanmaku =
+        PlatformUtils.isDesktop &&
+        (!plPlayerController.isDesktopPip || isLandscape);
+
     List<BottomControlType> userSpecifyItemLeft = [
       .playOrPause,
       .time,
       if (!isNotFileSource || anySeason) ...[.pre, .next],
-      if (PlatformUtils.isDesktop) .volume,
+      // 原音量位置：桌面端改为弹幕开关 + 弹幕设置入口。
+      if (showBottomDanmaku) ...[.danmakuToggle, .danmakuSettings],
     ];
 
     final flag =
         isFullScreen || plPlayerController.isDesktopPip || maxWidth >= 500;
     final List<BottomControlType> userSpecifyItemRight = [
-      if (isNotFileSource && plPlayerController.showDmChart) .dmChart,
-      if (plPlayerController.isAnim) .superResolution,
-      if (plPlayerController.showViewPoints) .viewPoints,
+      // 1) 播放列表
       if (isNotFileSource && anySeason) .episode,
+      // 2) 音量：内联图标 + 滑块，宽度按播放器宽度自适应
+      if (PlatformUtils.isDesktop) .volume,
+      // 条件项：分段信息 / 高能进度条
+      if (plPlayerController.showViewPoints) .viewPoints,
+      if (isNotFileSource && plPlayerController.showDmChart) .dmChart,
+      // 3) 自动（画面比例，显示当前值）
       if (flag) .fit,
       if (isNotFileSource) .aiTranslate,
       .subtitle,
+      // 4) 倍速
       .speed,
+      // 5) 画质
       if (isNotFileSource && flag) .qa,
+      if (plPlayerController.isAnim) .superResolution,
+      // 6) 画面模式（网页全屏）
       if (PlatformUtils.isDesktop && !plPlayerController.isDesktopPip)
         .webFullScreen,
+      // 7) 全屏
       if (!plPlayerController.isDesktopPip) .fullscreen,
     ];
     return PlayerBar(
@@ -971,7 +1045,27 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   PlPlayerController get plPlayerController => widget.plPlayerController;
 
+  /// 顶栏状态：桌面底栏的弹幕开关/设置入口复用它，避免重复实现逻辑。
+  HeaderControlState? get _headerControlState {
+    final state = videoDetailController.headerCtrKey.currentState;
+    return state is HeaderControlState ? state : null;
+  }
+
   bool get isFullScreen => plPlayerController.isFullScreen.value;
+
+  /// 音量滑块自适应宽度：宽屏 72、普通窗口 56、极窄/PiP 0（仅图标）。
+  double get _volumeSliderWidth {
+    if (!PlatformUtils.isDesktop || plPlayerController.isDesktopPip) {
+      return 0;
+    }
+    if (maxWidth >= 1100) {
+      return 72;
+    }
+    if (maxWidth >= 620) {
+      return 56;
+    }
+    return 0;
+  }
 
   /// 桌面「系统全屏」下播放器 UI 控制层的放大倍率。
   ///
@@ -1298,17 +1392,19 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   }
 
   AbortableLongPressRecognizer? _longPressRecognizer;
-  AbortableLongPressRecognizer get longPressRecognizer => _longPressRecognizer ??=
-      AbortableLongPressRecognizer(
-          duration: plPlayerController.enableTapDm
-              ? const Duration(milliseconds: 300)
-              : null,
-        )
-        ..onLongPressStart = ((_) =>
-            plPlayerController.setLongPressStatus(true))
-        ..onLongPressEnd = ((_) => plPlayerController.setLongPressStatus(false))
-        ..onLongPressCancel = (() =>
-            plPlayerController.setLongPressStatus(false));
+  AbortableLongPressRecognizer get longPressRecognizer =>
+      _longPressRecognizer ??=
+          AbortableLongPressRecognizer(
+              duration: plPlayerController.enableTapDm
+                  ? const Duration(milliseconds: 300)
+                  : null,
+            )
+            ..onLongPressStart = ((_) =>
+                plPlayerController.setLongPressStatus(true))
+            ..onLongPressEnd = ((_) =>
+                plPlayerController.setLongPressStatus(false))
+            ..onLongPressCancel = (() =>
+                plPlayerController.setLongPressStatus(false));
   late final ImmediateTapGestureRecognizer _tapGestureRecognizer;
   late final DoubleTapGestureRecognizer _doubleTapGestureRecognizer;
   late final PlayerScaleGestureRecognizer _scaleGestureRecognizer;
@@ -1535,7 +1631,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                       opacity: plPlayerController.longPressStatus.value
                           ? 1.0
                           : 0.0,
-                      duration: const Duration(milliseconds: 150),
+                      duration: MotionTokens.durationOf(
+                        context,
+                        MotionTokens.control,
+                      ),
                       child: Container(
                         padding: const EdgeInsets.all(6),
                         decoration: const BoxDecoration(
@@ -1578,7 +1677,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                               plPlayerController.hoverDx == null
                           ? 1.0
                           : 0.0,
-                      duration: const Duration(milliseconds: 150),
+                      duration: MotionTokens.durationOf(
+                        context,
+                        MotionTokens.control,
+                      ),
                       child: Container(
                         decoration: const BoxDecoration(
                           color: Color(0x88000000),
@@ -1873,8 +1975,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     case .onlyHideFullScreen:
                       offstage =
                           showControls ||
-                          (isFullScreen &&
-                              !plPlayerController.isSeeking.value);
+                          (isFullScreen && !plPlayerController.isSeeking.value);
                   }
                   return Offstage(
                     offstage: offstage,
@@ -2112,7 +2213,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                           Expanded(
                             child: TweenAnimationBuilder<double>(
                               tween: Tween<double>(begin: 0.0, end: 1.0),
-                              duration: const Duration(milliseconds: 500),
+                              duration: MotionTokens.control,
+                              curve: MotionTokens.enter,
                               builder: (context, value, child) => Opacity(
                                 opacity: value,
                                 child: child,
@@ -2133,7 +2235,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                           Expanded(
                             child: TweenAnimationBuilder<double>(
                               tween: Tween<double>(begin: 0.0, end: 1.0),
-                              duration: const Duration(milliseconds: 500),
+                              duration: MotionTokens.control,
+                              curve: MotionTokens.enter,
                               builder: (context, value, child) => Opacity(
                                 opacity: value,
                                 child: child,
@@ -2167,7 +2270,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           onExit: (_) {
             plPlayerController.controls =
                 plPlayerController.controlsPinned ||
-                (widget.videoDetailController?.showSteinEdgeInfo.value ?? false);
+                (widget.videoDetailController?.showSteinEdgeInfo.value ??
+                    false);
             // 指针离开播放器区域：长按不可能继续，作废并幂等收尾，
             // 避免「指针移出窗口后才松开」导致的速度停留在长按倍速上
             plPlayerController.notifySpeedPointerExited();
@@ -2216,7 +2320,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 // PiP：窗口可自由缩放 ⇒ 画面必须保持原始宽高比。
                 // 仅把"会拉伸"的档位降级为 contain：fill 与强制比例档
                 // （ratio_4x3 / ratio_16x9）；cover/none/scaleDown 等无损档位保留。
-                final pipKeepRatio = plPlayerController.isDesktopPip &&
+                final pipKeepRatio =
+                    plPlayerController.isDesktopPip &&
                     (videoFit.boxFit == BoxFit.fill ||
                         videoFit.aspectRatio != null);
                 final fit = pipKeepRatio ? BoxFit.contain : videoFit.boxFit;

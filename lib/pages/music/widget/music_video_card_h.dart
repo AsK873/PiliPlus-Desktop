@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_card_colors.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -99,6 +100,7 @@ class MusicVideoCardH extends StatelessWidget {
   }
 
   Widget content(BuildContext context) {
+    final metaColor = VideoCardColors.metaColor(Theme.of(context).brightness);
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -120,10 +122,12 @@ class MusicVideoCardH extends StatelessWidget {
               StatWidget(
                 type: StatType.play,
                 value: videoItem.play,
+                color: metaColor,
               ),
               StatWidget(
                 type: StatType.danmaku,
                 value: videoItem.danmu,
+                color: metaColor,
               ),
             ],
           ),
@@ -148,7 +152,7 @@ class MusicVideoCardH extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
-                    color: Theme.of(context).colorScheme.outline,
+                    color: metaColor,
                   ),
                 ),
               ],

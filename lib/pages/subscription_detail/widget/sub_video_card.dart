@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_card_colors.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -94,6 +95,7 @@ class SubVideoCardH extends StatelessWidget {
   }
 
   Widget content(BuildContext context) {
+    final metaColor = VideoCardColors.metaColor(Theme.of(context).brightness);
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,7 +115,7 @@ class SubVideoCardH extends StatelessWidget {
             DateFormatUtils.dateFormat(videoItem.pubtime),
             style: TextStyle(
               fontSize: 12,
-              color: Theme.of(context).colorScheme.outline,
+              color: metaColor,
             ),
           ),
           const SizedBox(height: 3),
@@ -123,10 +125,12 @@ class SubVideoCardH extends StatelessWidget {
               StatWidget(
                 type: StatType.play,
                 value: videoItem.cntInfo?.play,
+                color: metaColor,
               ),
               StatWidget(
                 type: StatType.danmaku,
                 value: videoItem.cntInfo?.danmaku,
+                color: metaColor,
               ),
             ],
           ),

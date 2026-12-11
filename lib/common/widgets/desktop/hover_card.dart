@@ -1,26 +1,23 @@
 // =============================================================
 // PiliPlus Windows 桌面化 · 卡片悬停反馈（纯 UI）
-// 桌面 hover：轻微放大 + 圆角阴影抬升 + 手型光标，仅作视觉反馈，
+// 桌面 hover：轻微提亮 + 圆角描边 + 手型光标，仅作视觉反馈，
 // 不含点击/菜单逻辑；由信息流各页按需包装卡片使用。
 // =============================================================
 import 'dart:async';
 
+import 'package:PiliPlus/common/motion.dart';
 import 'package:material_ui/material_ui.dart';
-
-const _kWinUiCurve = Curves.fastOutSlowIn;
 
 class HoverCard extends StatefulWidget {
   const HoverCard({
     super.key,
     required this.child,
-    this.scale = 1.015,
-    this.duration = const Duration(milliseconds: 120),
+    this.duration = MotionTokens.hover,
     this.onHoverDelay,
     this.hoverDelay = const Duration(milliseconds: 400),
   });
 
   final Widget child;
-  final double scale;
   final Duration duration;
 
   /// 悬停停留 [hoverDelay] 后触发一次（用于预取等低优先级动作）；
@@ -64,8 +61,8 @@ class _HoverCardState extends State<HoverCard> {
       onEnter: (_) => _onEnter(),
       onExit: (_) => _onExit(),
       child: AnimatedContainer(
-        duration: widget.duration,
-        curve: _kWinUiCurve,
+        duration: MotionTokens.durationOf(context, widget.duration),
+        curve: MotionTokens.move,
         // WinUI 3 风格：悬停只做表面微提亮，不做缩放/位移
         decoration: BoxDecoration(
           color: _hover

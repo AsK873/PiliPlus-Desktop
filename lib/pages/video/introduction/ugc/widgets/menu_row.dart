@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -56,7 +57,11 @@ class ActionRowLineItem extends StatelessWidget {
                 ?icon,
               AnimatedOpacity(
                 opacity: isLoading ? 0 : 1,
-                duration: const Duration(milliseconds: 200),
+                duration: MotionTokens.durationOf(
+                  context,
+                  MotionTokens.control,
+                ),
+                curve: MotionTokens.enter,
                 child: Text(
                   text!,
                   style: TextStyle(

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
@@ -64,7 +65,8 @@ class _FavNoteChildPageState extends State<FavNoteChildPage>
           offset: _favNoteController.enableMultiSelect.value
               ? const Offset(0, -1)
               : Offset.zero,
-          duration: const Duration(milliseconds: 150),
+          duration: MotionTokens.durationOf(context, MotionTokens.control),
+          curve: MotionTokens.move,
           child: Container(
             padding: .only(bottom: padding.bottom),
             decoration: BoxDecoration(

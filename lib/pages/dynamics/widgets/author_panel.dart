@@ -144,12 +144,19 @@ class AuthorPanel extends StatelessWidget {
     Widget? moreBtn = isSave
         ? null
         : SizedBox(
-            width: 32,
-            height: 32,
+            // 视觉图标仍是 18，仅把透明命中区扩大到 40×40，
+            // 避免点到按钮边缘时落入详情页卡片外层手势。
+            width: 40,
+            height: 40,
             child: IconButton(
               tooltip: '更多',
               style: const ButtonStyle(
                 padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              constraints: const BoxConstraints.tightFor(
+                width: 40,
+                height: 40,
               ),
               onPressed: () => morePanel(context),
               icon: const Icon(Icons.more_vert_outlined, size: 18),

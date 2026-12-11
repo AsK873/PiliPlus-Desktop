@@ -1,5 +1,8 @@
 import 'dart:async';
+
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/theme/app_theme_colors.dart';
+
 import 'dart:math';
 
 import 'package:PiliPlus/common/style.dart';
@@ -274,7 +277,8 @@ class _DynamicDetailPageState
           final showTitle = controller.showTitle.value;
           return AnimatedOpacity(
             opacity: showTitle ? 1 : 0,
-            duration: const Duration(milliseconds: 300),
+            duration: MotionTokens.durationOf(context, MotionTokens.menu),
+            curve: MotionTokens.enter,
             child: IgnorePointer(
               ignoring: !showTitle,
               child: AuthorPanel(
@@ -675,6 +679,11 @@ class _DynamicDetailPageState
   }
 
   void _jumpToComment([_]) {
+    // 先保证处于「评论」页签：桌面横向布局与移动端都可能停在转发/赞页签。
+    if (tabController.index != DynType.reply.index) {
+      tabController.animateTo(DynType.reply.index);
+      return;
+    }
     if (!isPortrait) return;
     try {
       final position = PrimaryScrollController.of(context).position;

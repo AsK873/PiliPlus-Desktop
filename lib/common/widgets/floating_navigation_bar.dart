@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,7 +23,7 @@ class FloatingNavigationBar extends StatelessWidget {
   // ignore: prefer_const_constructors_in_immutables
   FloatingNavigationBar({
     super.key,
-    this.animationDuration = const Duration(milliseconds: 500),
+    this.animationDuration = MotionTokens.menu,
     this.selectedIndex = 0,
     required this.destinations,
     this.onDestinationSelected,
@@ -108,7 +109,10 @@ class FloatingNavigationBar extends StatelessWidget {
                 for (int i = 0; i < destinations.length; i++)
                   Expanded(
                     child: _SelectableAnimatedBuilder(
-                      duration: animationDuration,
+                      duration: MotionTokens.durationOf(
+                        context,
+                        animationDuration,
+                      ),
                       isSelected: i == selectedIndex,
                       builder: (context, animation) {
                         return _NavigationDestinationInfo(
@@ -379,7 +383,7 @@ class NavigationIndicator extends StatelessWidget {
   static final _anim = Tween<double>(
     begin: .5,
     end: 1.0,
-  ).chain(CurveTween(curve: Curves.easeInOutCubicEmphasized));
+  ).chain(CurveTween(curve: MotionTokens.move));
 
   @override
   Widget build(BuildContext context) {
@@ -402,7 +406,10 @@ class NavigationIndicator extends StatelessWidget {
         builder: (context, child) {
           return _SelectableAnimatedBuilder(
             isSelected: animation.isForwardOrCompleted,
-            duration: const Duration(milliseconds: 100),
+            duration: MotionTokens.durationOf(
+              context,
+              const Duration(milliseconds: 100),
+            ),
             alwaysDoFullAnimation: true,
             builder: (context, fadeAnimation) {
               return FadeTransition(

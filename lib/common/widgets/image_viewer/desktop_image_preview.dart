@@ -18,6 +18,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_tokens.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero_dialog_route.dart';
@@ -104,12 +105,17 @@ const double _kScaleEpsilon = 0.01;
 
 enum _PreviewScaleMode { fitAll, initial, original, custom }
 
-/// 桌面滚轮意图：普通滚轮缩放，Ctrl+滚轮切图。
-enum DesktopPreviewWheelAction { zoom, page }
+/// 桌面滚轮意图：普通滚轮切图，Ctrl+滚轮缩放。
+enum DesktopPreviewWheelAction { page, zoom }
 
 DesktopPreviewWheelAction desktopPreviewWheelAction(bool controlPressed) =>
-    controlPressed ? DesktopPreviewWheelAction.page
-                   : DesktopPreviewWheelAction.zoom;
+    controlPressed
+    ? DesktopPreviewWheelAction.zoom
+    : DesktopPreviewWheelAction.page;
+
+/// 双击放大目标：Fit 小于 100% 时放大到 100%，否则不突破原图尺寸。
+double desktopPreviewDoubleTapScale(double fitScale) =>
+    fitScale < 1.0 ? 1.0 : fitScale;
 
 /// 把桌面缩放值限制在动态最小 fitScale 与 1000% 上限之间。
 double desktopPreviewClampZoom(
@@ -131,7 +137,6 @@ double desktopPreviewInitialScale({
 /// 动态最小缩放：必须同时允许 Fit All、初始宽度适应和 100%。
 double desktopPreviewMinScale(double fitAllScale, double initialScale) =>
     math.min(fitAllScale, initialScale);
-
 
 /// 计算缩放/拖动后的合法图片左上角 translation。
 ///
@@ -306,7 +311,7 @@ DesktopPreviewSession showDesktopImagePreview(
   late final DesktopPreviewSession session;
   session = DesktopPreviewSession._(onClosed);
 
-  Widget buildView() => DesktopImagePreviewView(
+  Widget buildView({bool animateEntrance = true}) => DesktopImagePreviewView(
     images: images,
     initialIndex: index,
     heroTags: options.heroTags,
@@ -314,12 +319,13 @@ DesktopPreviewSession showDesktopImagePreview(
     displayQuality: options.displayQuality,
     onPageChanged: options.onPageChanged,
     onDismiss: session.close,
+    animateEntrance: animateEntrance,
   );
 
   if (options.host == DesktopPreviewHost.heroRoute) {
     final navigator = Navigator.of(context);
     final route = HeroDialogRoute<void>(
-      pageBuilder: (_, _, _) => buildView(),
+      pageBuilder: (_, _, _) => buildView(animateEntrance: false),
     );
     session
       .._navigator = navigator
@@ -345,6 +351,7 @@ class DesktopImagePreviewView extends StatefulWidget {
     this.displayQuality,
     this.onPageChanged,
     required this.onDismiss,
+    this.animateEntrance = true,
   });
 
   final List<DesktopPreviewImage> images;
@@ -354,9 +361,11 @@ class DesktopImagePreviewView extends StatefulWidget {
   final int? displayQuality;
   final ValueChanged<int>? onPageChanged;
   final VoidCallback onDismiss;
+  final bool animateEntrance;
 
   @override
-  State<DesktopImagePreviewView> createState() => _DesktopImagePreviewViewState();
+  State<DesktopImagePreviewView> createState() =>
+      _DesktopImagePreviewViewState();
 }
 
 class _DesktopImagePreviewViewState extends State<DesktopImagePreviewView> {
@@ -469,6 +478,24 @@ class _DesktopImagePreviewViewState extends State<DesktopImagePreviewView> {
 
   @override
   Widget build(BuildContext context) {
+    final content = _buildContent(context);
+    if (!widget.animateEntrance) return content;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: MotionTokens.durationOf(context, MotionTokens.hover),
+      curve: MotionTokens.enter,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 4),
+          child: child,
+        ),
+      ),
+      child: content,
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     if (widget.images.isEmpty) return const SizedBox.shrink();
     return FocusScope(
       autofocus: PlatformUtils.isDesktop,
@@ -482,44 +509,43 @@ class _DesktopImagePreviewViewState extends State<DesktopImagePreviewView> {
         child: Focus(
           autofocus: PlatformUtils.isDesktop,
           child: PopScope<void>(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _dismiss();
-        },
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            PageView.builder(
-              controller: _controller,
-              physics: PlatformUtils.isDesktop
-                  ? const NeverScrollableScrollPhysics()
-                  : const AlwaysScrollableScrollPhysics(),
-              onPageChanged: _onPageChanged,
-              itemCount: widget.images.length,
-              itemBuilder: (context, index) => _DesktopImagePage(
-                key: ValueKey(
-                  '${index}-${_currentIndex}-${widget.images[index].url}',
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _dismiss();
+            },
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                PageView.builder(
+                  controller: _controller,
+                  physics: PlatformUtils.isDesktop
+                      ? const NeverScrollableScrollPhysics()
+                      : const AlwaysScrollableScrollPhysics(),
+                  onPageChanged: _onPageChanged,
+                  itemCount: widget.images.length,
+                  itemBuilder: (context, index) => _DesktopImagePage(
+                    key: ValueKey(
+                      '${index}-${_currentIndex}-${widget.images[index].url}',
+                    ),
+                    item: widget.images[index],
+                    index: index,
+                    total: widget.images.length,
+                    heroTag: widget.heroTags?[index],
+                    fallbackToOriginal: widget.fallbackToOriginal,
+                    displayQuality: widget.displayQuality,
+                    onDismiss: _dismiss,
+                    onSecondaryTap: (item, position) =>
+                        _showDesktopMenu(item, position),
+                    onChangePage: _changePage,
+                  ),
                 ),
-                item: widget.images[index],
-                index: index,
-                total: widget.images.length,
-                heroTag: widget.heroTags?[index],
-                fallbackToOriginal: widget.fallbackToOriginal,
-                displayQuality: widget.displayQuality,
-                onDismiss: _dismiss,
-                onSecondaryTap: (item, position) =>
-                    _showDesktopMenu(item, position),
-                onChangePage: _changePage,
-              ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
-      ),
       ),
     );
   }
-
 }
 
 class _DesktopImagePage extends StatefulWidget {
@@ -543,7 +569,8 @@ class _DesktopImagePage extends StatefulWidget {
   final bool fallbackToOriginal;
   final int? displayQuality;
   final VoidCallback onDismiss;
-  final void Function(DesktopPreviewImage item, Offset globalPosition) onSecondaryTap;
+  final void Function(DesktopPreviewImage item, Offset globalPosition)
+  onSecondaryTap;
   final ValueChanged<int> onChangePage;
 
   @override
@@ -567,10 +594,13 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
   double _maxScale = _kMaxZoom;
   double _minScale = 1.0;
   Size _displaySize = Size.zero;
+  Size? _lastViewport;
+  Size? _lastOriginalSize;
   bool _configured = false;
   bool _constraining = false;
-  _PreviewScaleMode _scaleMode = _PreviewScaleMode.initial;
+  _PreviewScaleMode _scaleMode = _PreviewScaleMode.fitAll;
   double _initialScale = 1.0;
+  Offset? _doubleTapLocal;
 
   @override
   void initState() {
@@ -599,8 +629,9 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
     super.dispose();
   }
 
-  String get _displaySrc =>
-      _useOriginal ? widget.item.url : (widget.item.displayUrl ?? widget.item.url);
+  String get _displaySrc => _useOriginal
+      ? widget.item.url
+      : (widget.item.displayUrl ?? widget.item.url);
 
   void _removeSizeListener() {
     final stream = _sizeStream;
@@ -698,40 +729,32 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
     return result;
   }
 
-  void _configureFor(Size display) {
-    if (_configured && display == _displaySize) return;
-    final oldMode = _scaleMode;
-    final oldScale = _currentScale;
+  void _configureFor(Size display, Size viewport) {
+    final firstConfigure = !_configured;
+    final sizeChanged = !firstConfigure &&
+        (display != _displaySize ||
+            viewport != _lastViewport ||
+            _originalSize != _lastOriginalSize);
+    if (!firstConfigure && !sizeChanged) return;
+
     _displaySize = display;
+    _lastViewport = viewport;
+    _lastOriginalSize = _originalSize;
     _configured = true;
     final fit = math.min(
       display.width / _originalSize.width,
       display.height / _originalSize.height,
     );
     _fitScale = fit > 0 && fit.isFinite ? fit : 1.0;
-    _initialScale = desktopPreviewInitialScale(
-      displayWidth: display.width,
-      imageWidth: _originalSize.width,
-    );
-    _minScale = desktopPreviewMinScale(_fitScale, _initialScale);
+    // 严格 Fit：初始显示使用 fitScale，小图允许放大到显示区域。
+    _initialScale = _fitScale;
+    _minScale = math.min(_fitScale, 1.0);
     _maxScale = math.max(_kMaxZoom, _fitScale);
-    // 首帧在布局完成后设置，避免 build 期间写 TransformationController。
+    // 布局/窗口/原图尺寸变化后统一回到 Fit；普通重建因尺寸相同直接返回。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _displaySize != display) return;
-      switch (oldMode) {
-        case _PreviewScaleMode.fitAll:
-          _setFit();
-          break;
-        case _PreviewScaleMode.initial:
-          _setInitial();
-          break;
-        case _PreviewScaleMode.original:
-          _setOriginal();
-          break;
-        case _PreviewScaleMode.custom:
-          _restoreCustomScale(oldScale);
-          break;
-      }
+      _doubleTapLocal = null;
+      _setFit();
     });
   }
 
@@ -757,36 +780,6 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
     _scaleMode = _PreviewScaleMode.initial;
   }
 
-  void _setOriginal() {
-    if (!mounted || _displaySize.isEmpty) return;
-    _zoomController.value = _fitMatrix(_displaySize, 1.0);
-    _currentScale = 1.0;
-    _scaleMode = _PreviewScaleMode.original;
-  }
-
-  void _restoreCustomScale(double previousScale) {
-    if (!mounted || _displaySize.isEmpty) return;
-    final target = desktopPreviewClampZoom(
-      previousScale,
-      minScale: _minScale,
-      maxScale: _maxScale,
-    );
-    if ((target - _initialScale).abs() <= _kScaleEpsilon) {
-      _setInitial();
-      return;
-    }
-    if ((target - _fitScale).abs() <= _kScaleEpsilon) {
-      _setFit();
-      return;
-    }
-    final translation = _zoomController.value.getTranslation();
-    _zoomController.value = Matrix4.identity()
-      ..translateByDouble(translation.x, translation.y, 0, 1)
-      ..scaleByDouble(target, target, target, 1);
-    _currentScale = target;
-    _scaleMode = _PreviewScaleMode.custom;
-  }
-
   void _applyZoom(double target, Offset local) {
     if (_displaySize.isEmpty) return;
     target = desktopPreviewClampZoom(
@@ -805,10 +798,6 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
       _setFit();
       return;
     }
-    if ((target - 1.0).abs() <= _kScaleEpsilon) {
-      _setOriginal();
-      return;
-    }
     final inverse = Matrix4.inverted(_zoomController.value);
     final scene = MatrixUtils.transformPoint(inverse, local);
     _zoomController.value = Matrix4.identity()
@@ -816,7 +805,10 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
       ..scaleByDouble(target, target, target, 1)
       ..translateByDouble(-scene.dx, -scene.dy, 0, 1);
     _currentScale = target;
-    _scaleMode = _PreviewScaleMode.custom;
+    // 100% 原图也必须使用指针中心矩阵，不能居中早退。
+    _scaleMode = (target - 1.0).abs() <= _kScaleEpsilon
+        ? _PreviewScaleMode.original
+        : _PreviewScaleMode.custom;
   }
 
   void _zoomStep(double factor, {Offset? center}) {
@@ -832,22 +824,24 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
       HardwareKeyboard.instance.isControlPressed,
     );
     if (action == DesktopPreviewWheelAction.page) {
-      // Ctrl+滚轮：切换图片（向上上一张，向上下下一张）
+      // 普通滚轮：切换图片（向上上一张，向下下一张）
       widget.onChangePage(event.scrollDelta.dy < 0 ? -1 : 1);
-    } else {
-      // 普通滚轮：缩放（向上放大，向下缩小）
-      final factor = math.exp(-event.scrollDelta.dy / 200);
-      _zoomStep(factor, center: event.localPosition);
+      return;
     }
+    // Ctrl+滚轮：以指针为中心缩放（向上放大，向下缩小）
+    final factor = math.exp(-event.scrollDelta.dy / 200);
+    _zoomStep(factor, center: event.localPosition);
   }
 
   void _onDoubleTap() {
-    // 初始宽度适应 ↔ 100% 原始尺寸；Fit All 由底部控件负责。
-    if (_scaleMode == _PreviewScaleMode.original) {
-      _setInitial();
-    } else {
-      _setOriginal();
+    final local = _doubleTapLocal ?? _displaySize.center(Offset.zero);
+    final target = desktopPreviewDoubleTapScale(_fitScale);
+    if (_scaleMode == _PreviewScaleMode.original ||
+        (_currentScale - target).abs() <= _kScaleEpsilon) {
+      _setFit();
+      return;
     }
+    _applyZoom(target, local);
   }
 
   bool get _isZoomed => _currentScale > _fitScale * 1.01;
@@ -870,53 +864,56 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
           viewportHeight: availableHeight,
           aspectRatio: _aspectOf(widget.item),
         );
-        _configureFor(Size(display.width, display.height));
+        _configureFor(Size(display.width, display.height), viewport);
         final scale = _currentScale;
         return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onSecondaryTapUp: PlatformUtils.isDesktop
-                ? (details) =>
-                      widget.onSecondaryTap(widget.item, details.globalPosition)
-                : null,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: widget.onDismiss,
-                  child: ColoredBox(color: desktopPreviewMaskColor),
+          behavior: HitTestBehavior.opaque,
+          onSecondaryTapUp: PlatformUtils.isDesktop
+              ? (details) =>
+                    widget.onSecondaryTap(widget.item, details.globalPosition)
+              : null,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onDismiss,
+                child: ColoredBox(color: desktopPreviewMaskColor),
+              ),
+              if (PlatformUtils.isDesktop)
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: _buildCloseButton(colorScheme),
                 ),
-                if (PlatformUtils.isDesktop)
-                  Positioned(
-                    top: 12,
-                    right: 12,
-                    child: _buildCloseButton(colorScheme),
-                  ),
-                Center(
-                  child: MouseRegion(
-                    onEnter: PlatformUtils.isDesktop
-                        ? (_) => _setHover(true)
-                        : null,
-                    onExit: PlatformUtils.isDesktop
-                        ? (_) => _setHover(false)
-                        : null,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: display.width,
-                          height: display.height,
-                          child: Listener(
-                            onPointerSignal: _onPointerSignal,
-                            child: Stack(
+              Center(
+                child: MouseRegion(
+                  onEnter: PlatformUtils.isDesktop
+                      ? (_) => _setHover(true)
+                      : null,
+                  onExit: PlatformUtils.isDesktop
+                      ? (_) => _setHover(false)
+                      : null,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: display.width,
+                        height: display.height,
+                        child: Listener(
+                          onPointerSignal: _onPointerSignal,
+                          child: Stack(
                             clipBehavior: Clip.none,
                             children: [
                               Positioned.fill(
                                 child: PlatformUtils.isDesktop
-                                    ? GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () {},
-                                        onDoubleTap: _onDoubleTap,
+                                                  ? GestureDetector(
+                                                      behavior: HitTestBehavior.opaque,
+                                                      onTap: () {},
+                                                      onDoubleTapDown: (details) =>
+                                                          _doubleTapLocal =
+                                                              details.localPosition,
+                                                      onDoubleTap: _onDoubleTap,
                                         child: InteractiveViewer(
                                           transformationController:
                                               _zoomController,
@@ -937,7 +934,9 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
                                             width: _originalSize.width,
                                             height: _originalSize.height,
                                             child: NetworkImgLayer(
-                                              src: widget.item.displayUrl ?? widget.item.url,
+                                              src:
+                                                  widget.item.displayUrl ??
+                                                  widget.item.url,
                                               fit: BoxFit.contain,
                                               width: _originalSize.width,
                                               height: _originalSize.height,
@@ -975,32 +974,32 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
                                 ),
                             ],
                           ),
-                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-                if (PlatformUtils.isDesktop) ...[
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 24,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: math.max(0, viewport.width - 32),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: _buildZoomControls(colorScheme, scale),
-                        ),
+              ),
+              if (PlatformUtils.isDesktop) ...[
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 24,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: math.max(0, viewport.width - 32),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _buildZoomControls(colorScheme, scale),
                       ),
                     ),
                   ),
-                ],
+                ),
               ],
-            ),
+            ],
+          ),
         );
       },
     );

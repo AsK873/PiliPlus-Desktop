@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/skeleton/skeleton.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_card_colors.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_tokens.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
@@ -122,20 +123,21 @@ class _RelatedVideoPanelState extends State<RelatedVideoPanel> with GridMixin {
           itemCount: _kSkeletonCount,
           itemBuilder: (context, index) => const _DesktopRelatedSkeleton(),
         ),
-        Success(:final response) => response != null && response.isNotEmpty
-            ? SliverList.builder(
-                itemCount: response.length,
-                itemBuilder: (context, index) {
-                  return _DesktopRelatedCard(
-                    key: ValueKey('${response[index].bvid}_$index'),
-                    videoItem: response[index],
-                    onRemove: () => _relatedController.loadingState
-                      ..value.data!.removeAt(index)
-                      ..refresh(),
-                  );
-                },
-              )
-            : const SliverToBoxAdapter(),
+        Success(:final response) =>
+          response != null && response.isNotEmpty
+              ? SliverList.builder(
+                  itemCount: response.length,
+                  itemBuilder: (context, index) {
+                    return _DesktopRelatedCard(
+                      key: ValueKey('${response[index].bvid}_$index'),
+                      videoItem: response[index],
+                      onRemove: () => _relatedController.loadingState
+                        ..value.data!.removeAt(index)
+                        ..refresh(),
+                    );
+                  },
+                )
+              : const SliverToBoxAdapter(),
         Error(:final errMsg) => HttpError(
           errMsg: errMsg,
           onReload: _relatedController.onReload,
@@ -406,7 +408,10 @@ class _DesktopRelatedCard extends StatelessWidget {
     final titleStyle = EpisodePanel.itemTitleStyle(
       theme,
     )?.copyWith(color: DesktopTokens.titleColor(colorScheme));
-    final metaStyle = EpisodePanel.itemMetaStyle(theme);
+    final metaColor = VideoCardColors.metaColor(colorScheme.brightness);
+    final metaStyle = EpisodePanel.itemMetaStyle(
+      theme,
+    )?.copyWith(color: metaColor);
     return Padding(
       // 左内缩 `_kTitleInset`：让标题左缘与播放列表条目标题左缘严格对齐
       padding: EdgeInsets.only(left: _kTitleInset),
@@ -414,61 +419,61 @@ class _DesktopRelatedCard extends StatelessWidget {
         mainAxisSize: .min,
         crossAxisAlignment: .start,
         children: [
-        // 标题最多 2 行，超出省略
-        if (videoItem.titleList?.isNotEmpty == true)
-          Text.rich(
-            TextSpan(
-              children: videoItem.titleList!
-                  .map(
-                    (e) => TextSpan(
-                      text: e.text,
-                      style: e.isEm
-                          ? titleStyle?.copyWith(color: colorScheme.primary)
-                          : titleStyle,
-                    ),
-                  )
-                  .toList(),
+          // 标题最多 2 行，超出省略
+          if (videoItem.titleList?.isNotEmpty == true)
+            Text.rich(
+              TextSpan(
+                children: videoItem.titleList!
+                    .map(
+                      (e) => TextSpan(
+                        text: e.text,
+                        style: e.isEm
+                            ? titleStyle?.copyWith(color: colorScheme.primary)
+                            : titleStyle,
+                      ),
+                    )
+                    .toList(),
+              ),
+              maxLines: 2,
+              overflow: .ellipsis,
+            )
+          else
+            Text(
+              videoItem.title,
+              maxLines: 2,
+              overflow: .ellipsis,
+              style: titleStyle,
             ),
-            maxLines: 2,
-            overflow: .ellipsis,
-          )
-        else
-          Text(
-            videoItem.title,
-            maxLines: 2,
-            overflow: .ellipsis,
-            style: titleStyle,
-          ),
-        const SizedBox(height: 2),
-        Text(
-          owner,
-          maxLines: 1,
-          overflow: .ellipsis,
-          style: metaStyle,
-        ),
-        if (videoItem.isLive != true) ...[
-          // 与播放列表条目的「日期 → 数据」间距一致（2），字号沿用播放列表
-          // 次级规格；不额外放大图标，避免相关推荐比播放列表更复杂。
           const SizedBox(height: 2),
-          Row(
-            spacing: 8,
-            children: [
-              StatWidget(
-                type: .play,
-                value: videoItem.stat.view,
-                color: DesktopTokens.subtitleColor(colorScheme),
-                fontSize: _kMetaFontSize,
-              ),
-              StatWidget(
-                type: .danmaku,
-                value: videoItem.stat.danmu,
-                color: DesktopTokens.subtitleColor(colorScheme),
-                fontSize: _kMetaFontSize,
-              ),
-            ],
+          Text(
+            owner,
+            maxLines: 1,
+            overflow: .ellipsis,
+            style: metaStyle,
           ),
+          if (videoItem.isLive != true) ...[
+            // 与播放列表条目的「日期 → 数据」间距一致（2），字号沿用播放列表
+            // 次级规格；不额外放大图标，避免相关推荐比播放列表更复杂。
+            const SizedBox(height: 2),
+            Row(
+              spacing: 8,
+              children: [
+                StatWidget(
+                  type: .play,
+                  value: videoItem.stat.view,
+                  color: metaColor,
+                  fontSize: _kMetaFontSize,
+                ),
+                StatWidget(
+                  type: .danmaku,
+                  value: videoItem.stat.danmu,
+                  color: metaColor,
+                  fontSize: _kMetaFontSize,
+                ),
+              ],
+            ),
+          ],
         ],
-      ],
       ),
     );
   }

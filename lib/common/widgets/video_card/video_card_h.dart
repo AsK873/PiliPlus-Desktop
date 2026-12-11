@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/video_progress_indicator.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_card_colors.dart';
 import 'package:PiliPlus/common/widgets/video_popup_menu.dart';
 import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/horizontal_video_model.dart';
@@ -140,6 +141,7 @@ class VideoCardH extends StatelessWidget {
   }
 
   Widget content(ThemeData theme) {
+    final metaColor = VideoCardColors.metaColor(theme.colorScheme.brightness);
     String pubdate = DateFormatUtils.dateFormat(videoItem.pubdate!);
     if (pubdate != '') pubdate += '  ';
     return Expanded(
@@ -190,7 +192,7 @@ class VideoCardH extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               height: 1,
-              color: theme.colorScheme.outline,
+              color: metaColor,
               overflow: .clip,
             ),
           ),
@@ -202,10 +204,12 @@ class VideoCardH extends StatelessWidget {
                 StatWidget(
                   type: .play,
                   value: videoItem.stat.view,
+                  color: metaColor,
                 ),
                 StatWidget(
                   type: .danmaku,
                   value: videoItem.stat.danmu,
+                  color: metaColor,
                 ),
               ],
             ),

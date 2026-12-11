@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart';
@@ -171,7 +172,11 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                     Obx(
                       () => AnimatedHeightWidgetExt(
                         expand: introController.expand.value,
-                        duration: const Duration(milliseconds: 300),
+                        curve: MotionTokens.enter,
+                        duration: MotionTokens.durationOf(
+                          context,
+                          MotionTokens.panel,
+                        ),
                         child: TranslucentColumn(
                           mainAxisSize: .min,
                           crossAxisAlignment: .start,
@@ -185,7 +190,11 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                     Obx(
                       () => AnimatedHeightWidgetExt(
                         expand: introController.expand.value,
-                        duration: const Duration(milliseconds: 300),
+                        curve: MotionTokens.enter,
+                        duration: MotionTokens.durationOf(
+                          context,
+                          MotionTokens.panel,
+                        ),
                         child: TranslucentColumn(
                           mainAxisSize: .min,
                           crossAxisAlignment: .start,
@@ -314,9 +323,10 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           minimumSize: Size.zero,
           tapTargetSize: .shrinkWrap,
           visualDensity: const VisualDensity(vertical: -2.5),
-          foregroundColor: ThemeUtils.useNeutralDesktopChrome(
-            colorScheme.brightness,
-          )
+          foregroundColor:
+              ThemeUtils.useNeutralDesktopChrome(
+                colorScheme.brightness,
+              )
               ? colorScheme.onSurfaceVariant
               : colorScheme.primary,
           // 右栏整体放大：展开/收起字号与右栏次级文字同一档
@@ -619,7 +629,9 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               _ => ' 关注 ',
             },
             // 右栏整体放大：关注按钮文字与右栏次级文字同一档
-            style: TextStyle(fontSize: DesktopTokens.sidePanelSecondaryFontSize),
+            style: TextStyle(
+              fontSize: DesktopTokens.sidePanelSecondaryFontSize,
+            ),
           ),
         );
       },
@@ -1138,47 +1150,47 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
     final subtitleColor = DesktopTokens.subtitleColor(colorScheme);
     return Row(
       spacing: DesktopTokens.sidePanelSp(10),
-          children: [
-            StatWidget(
-              type: .play,
-              value: stat?.view,
-              color: subtitleColor,
-              iconSize: DesktopTokens.sidePanelSp(13),
-              fontSize: DesktopTokens.sidePanelSecondaryFontSize,
-            ),
-            StatWidget(
-              type: .danmaku,
-              value: stat?.danmaku,
-              color: subtitleColor,
-              iconSize: DesktopTokens.sidePanelSp(13),
-              fontSize: DesktopTokens.sidePanelSecondaryFontSize,
-            ),
-            Text(
-              DateFormatUtils.format(pubdate),
+      children: [
+        StatWidget(
+          type: .play,
+          value: stat?.view,
+          color: subtitleColor,
+          iconSize: DesktopTokens.sidePanelSp(13),
+          fontSize: DesktopTokens.sidePanelSecondaryFontSize,
+        ),
+        StatWidget(
+          type: .danmaku,
+          value: stat?.danmaku,
+          color: subtitleColor,
+          iconSize: DesktopTokens.sidePanelSp(13),
+          fontSize: DesktopTokens.sidePanelSecondaryFontSize,
+        ),
+        Text(
+          DateFormatUtils.format(pubdate),
+          style: TextStyle(
+            fontSize: DesktopTokens.sidePanelSecondaryFontSize,
+            color: subtitleColor,
+          ),
+        ),
+        if (MineController.anonymity.value)
+          Icon(
+            MdiIcons.incognito,
+            size: DesktopTokens.sidePanelSp(15),
+            color: subtitleColor,
+            semanticLabel: '无痕',
+          ),
+        if (introController.isShowOnlineTotal)
+          Obx(
+            () => Text(
+              '${introController.total.value}人在看',
               style: TextStyle(
                 fontSize: DesktopTokens.sidePanelSecondaryFontSize,
                 color: subtitleColor,
               ),
             ),
-            if (MineController.anonymity.value)
-              Icon(
-                MdiIcons.incognito,
-                size: DesktopTokens.sidePanelSp(15),
-                color: subtitleColor,
-                semanticLabel: '无痕',
-              ),
-            if (introController.isShowOnlineTotal)
-              Obx(
-                () => Text(
-                  '${introController.total.value}人在看',
-                  style: TextStyle(
-                    fontSize: DesktopTokens.sidePanelSecondaryFontSize,
-                    color: subtitleColor,
-                  ),
-                ),
-              ),
-          ],
-        );
+          ),
+      ],
+    );
   }
 
   Widget get _aiBtn => Positioned(

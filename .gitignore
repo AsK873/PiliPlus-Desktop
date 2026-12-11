@@ -151,3 +151,11 @@ pili_release.local.json
 dist
 
 test*
+test/**
+
+# Keep formal image viewer tests tracked; all other tests/temp artifacts stay ignored.
+!test/
+!test/common/
+!test/common/widgets/
+!test/common/widgets/image_viewer/
+!test/common/widgets/image_viewer/*_test.dart

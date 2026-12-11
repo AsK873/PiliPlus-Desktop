@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_card_colors.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
@@ -162,6 +163,7 @@ class SearchArchiveGrpc extends StatelessWidget {
   ) {
     final arc = item.archive;
     final theme = Theme.of(context);
+    final metaColor = VideoCardColors.metaColor(theme.colorScheme.brightness);
     String pubdate = DateFormatUtils.dateFormat(arc.pubdate.toInt());
     if (pubdate != '') pubdate += '  ';
     return Expanded(
@@ -197,7 +199,7 @@ class SearchArchiveGrpc extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               height: 1,
-              color: theme.colorScheme.outline,
+              color: metaColor,
               overflow: TextOverflow.clip,
             ),
           ),
@@ -208,10 +210,12 @@ class SearchArchiveGrpc extends StatelessWidget {
               StatWidget(
                 type: StatType.play,
                 value: arc.stat.view,
+                color: metaColor,
               ),
               StatWidget(
                 type: StatType.danmaku,
                 value: arc.stat.danmaku,
+                color: metaColor,
               ),
             ],
           ),

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/radio_widget.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -75,7 +76,8 @@ Future<void> autoWrapReportDialog(
           Flexible(
             child: SingleChildScrollView(
               child: AnimatedSize(
-                duration: const Duration(milliseconds: 200),
+                duration: MotionTokens.durationOf(context, MotionTokens.menu),
+                curve: MotionTokens.enter,
                 child: Builder(
                   builder: (context) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

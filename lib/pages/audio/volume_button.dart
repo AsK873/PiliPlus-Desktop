@@ -1,6 +1,7 @@
 import 'dart:async' show Timer;
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/flutter/vertical_slider.dart';
 import 'package:PiliPlus/pages/audio/controller.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -103,7 +104,7 @@ class _VolumeButtonState extends State<VolumeButton> {
   }
 
   Widget _volumeSlider(Offset offset) {
-    return _VolumeWidget(
+    final content = _VolumeWidget(
       offset: offset,
       child: MouseRegion(
         onEnter: _stopTimer,
@@ -155,6 +156,21 @@ class _VolumeButtonState extends State<VolumeButton> {
           ),
         ),
       ),
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: MotionTokens.reduceMotionFromPlatform()
+          ? Duration.zero
+          : MotionTokens.control,
+      curve: MotionTokens.move,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset((1 - t) * 6, 0),
+          child: child,
+        ),
+      ),
+      child: content,
     );
   }
 

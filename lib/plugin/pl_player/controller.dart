@@ -109,9 +109,16 @@ class PlPlayerController
   final RxDouble _playbackSpeed = Pref.playSpeedDefault.obs;
   late final RxDouble _longPressSpeed = Pref.longPressSpeedDefault.obs;
 
+  static bool get _initialMuted =>
+      PlatformUtils.isDesktop && (Pref.isMuted || Pref.desktopVolume <= 0);
+
   final RxDouble volume = RxDouble(
-    PlatformUtils.isDesktop ? Pref.desktopVolume : 1.0,
+    PlatformUtils.isDesktop ? (_initialMuted ? 0.0 : Pref.desktopVolume) : 1.0,
   );
+
+  /// 上次非零音量；静音时不清空，供恢复使用。
+  double _lastVolume = Pref.desktopVolume > 0 ? Pref.desktopVolume : 1.0;
+
   final setSystemBrightness = Pref.setSystemBrightness;
 
   final RxDouble brightness = (-1.0).obs;
@@ -173,7 +180,7 @@ class PlPlayerController
   /// [videoController] instance of Player
   VideoController? get videoController => _videoController;
 
-  bool isMuted = false;
+  bool isMuted = _initialMuted;
 
   /// 听视频
   late final RxBool onlyPlayAudio = false.obs;
@@ -1133,6 +1140,7 @@ class PlPlayerController
           _updatePlaybackState();
         }
       }),
+
       /// size（PiP：流尺寸就绪后修正比例，锁定态下同步窗口比例约束）
       stream.size.listen((size) => _updatePipAspectRatio(size.$1, size.$2)),
       if (kDebugMode)
@@ -1471,7 +1479,28 @@ class PlPlayerController
   bool volumeInterceptEventStream = false;
 
   final double maxVolume = PlatformUtils.isDesktop ? Pref.maxVolume : 1.0;
+
+  /// 统一静音入口：M 键、音量图标共用。
+  /// [showIndicator] 为 false 时不显示音量 OSD（M 键使用）。
+  Future<void> toggleMute({bool showIndicator = true}) async {
+    if (isMuted || volume.value <= 0) {
+      isMuted = false;
+      await setVolume(
+        _lastVolume > 0 ? _lastVolume : 1.0,
+        showIndicator: showIndicator,
+      );
+    } else {
+      _lastVolume = volume.value;
+      isMuted = true;
+      await setVolume(0, showIndicator: showIndicator);
+    }
+  }
+
   Future<void> setVolume(double volume, {bool showIndicator = true}) async {
+    if (volume > 0) {
+      _lastVolume = volume;
+    }
+    isMuted = volume <= 0;
     if (this.volume.value != volume) {
       this.volume.value = volume;
       try {
@@ -1494,7 +1523,11 @@ class PlPlayerController
       volumeIndicator.value = false;
       volumeInterceptEventStream = false;
       if (PlatformUtils.isDesktop) {
-        setting.put(SettingBoxKey.desktopVolume, volume.toPrecision(3));
+        // 静音时保留上次非零音量，绝不把 0 写进 desktopVolume。
+        if (volume > 0) {
+          setting.put(SettingBoxKey.desktopVolume, volume.toPrecision(3));
+        }
+        setting.put(SettingBoxKey.isMuted, volume <= 0);
       }
     });
   }

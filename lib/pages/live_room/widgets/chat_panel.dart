@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/flutter/live_list_view.dart';
 import 'package:PiliPlus/common/widgets/flutter/popup_menu.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
@@ -174,7 +175,11 @@ class LiveRoomChatPanel extends StatelessWidget {
               final isEmpty = liveRoomController.superChatMsg.isEmpty;
               return AnimatedOpacity(
                 opacity: isEmpty ? 0 : 1,
-                duration: const Duration(milliseconds: 120),
+                duration: MotionTokens.durationOf(
+                  context,
+                  MotionTokens.control,
+                ),
+                curve: MotionTokens.enter,
                 child: GestureDetector(
                   onTap: isEmpty
                       ? null

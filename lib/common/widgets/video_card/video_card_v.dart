@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_card_colors.dart';
 import 'package:PiliPlus/common/widgets/video_popup_menu.dart';
 import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
@@ -211,6 +212,7 @@ class VideoCardV extends StatelessWidget {
 
   Widget content(BuildContext context) {
     final theme = Theme.of(context);
+    final metaColor = VideoCardColors.metaColor(theme.colorScheme.brightness);
     return Expanded(
       child: Padding(
         padding: const .fromLTRB(6, 5, 6, 5),
@@ -225,7 +227,7 @@ class VideoCardV extends StatelessWidget {
                 style: const TextStyle(height: 1.38),
               ),
             ),
-            videoStat(theme),
+            videoStat(theme, metaColor),
             Row(
               spacing: 2,
               children: [
@@ -269,7 +271,7 @@ class VideoCardV extends StatelessWidget {
                     style: TextStyle(
                       height: 1.5,
                       fontSize: theme.textTheme.labelMedium!.fontSize,
-                      color: theme.colorScheme.outline,
+                      color: metaColor,
                     ),
                   ),
                 ),
@@ -285,18 +287,20 @@ class VideoCardV extends StatelessWidget {
   static final shortFormat = DateFormat('M-d');
   static final longFormat = DateFormat('yy-M-d');
 
-  Widget videoStat(ThemeData theme) {
+  Widget videoStat(ThemeData theme, Color metaColor) {
     return Row(
       children: [
         StatWidget(
           type: .play,
           value: videoItem.stat.view,
+          color: metaColor,
         ),
         if (videoItem.goto != 'picture') ...[
           const SizedBox(width: 4),
           StatWidget(
             type: .danmaku,
             value: videoItem.stat.danmu,
+            color: metaColor,
           ),
         ],
         if (videoItem is RcmdVideoItemModel) ...[
@@ -306,7 +310,7 @@ class VideoCardV extends StatelessWidget {
             TextSpan(
               style: TextStyle(
                 fontSize: theme.textTheme.labelSmall!.fontSize,
-                color: theme.colorScheme.outline.withValues(alpha: 0.8),
+                color: metaColor,
               ),
               text: DateFormatUtils.dateFormat(
                 videoItem.pubdate,

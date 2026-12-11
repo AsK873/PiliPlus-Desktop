@@ -1538,6 +1538,15 @@ class HeaderControlState extends State<HeaderControl>
 
   late final isFileSource = videoDetailCtr.isFileSource;
 
+  /// 切换弹幕显示；顶栏与桌面底栏共用同一份状态与持久化逻辑。
+  void toggleDanmaku() {
+    final newVal = !plPlayerController.enableShowDanmaku.value;
+    plPlayerController.enableShowDanmaku.value = newVal;
+    if (!plPlayerController.tempPlayerConf) {
+      setting.put(SettingBoxKey.enableShowDanmaku, newVal);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isFullScreen = this.isFullScreen;
@@ -1756,56 +1765,55 @@ class HeaderControlState extends State<HeaderControl>
                     ),
                   ),
                 ),
+                // 桌面底部已有弹幕开关；顶部仅在无底部入口的形态保留，
+                // 包括移动端、桌面竖屏 PiP。桌面窗口/全屏/横屏 PiP 去重。
+                if (!PlatformUtils.isDesktop ||
+                    (plPlayerController.isDesktopPip && isPortrait))
+                  SizedBox(
+                    width: btnWidth,
+                    height: btnHeight,
+                    child: Obx(
+                      () {
+                        final enableShowDanmaku =
+                            plPlayerController.enableShowDanmaku.value;
+                        return IconButton(
+                          tooltip: "${enableShowDanmaku ? '关闭' : '开启'}弹幕",
+                          style: btnStyle,
+                          onPressed: toggleDanmaku,
+                          icon: enableShowDanmaku
+                              ? const Icon(
+                                  size: 20,
+                                  CustomIcons.dm_on,
+                                  color: Colors.white,
+                                )
+                              : const Icon(
+                                  size: 20,
+                                  CustomIcons.dm_off,
+                                  color: Colors.white,
+                                ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+              // 桌面端弹幕设置入口已迁到底栏；移动端与竖屏 PiP（底栏不放入口）
+              // 仍保留顶栏入口，避免无入口可用。
+              if (!PlatformUtils.isDesktop ||
+                  (plPlayerController.isDesktopPip && isPortrait))
                 SizedBox(
                   width: btnWidth,
                   height: btnHeight,
-                  child: Obx(
-                    () {
-                      final enableShowDanmaku =
-                          plPlayerController.enableShowDanmaku.value;
-                      return IconButton(
-                        tooltip: "${enableShowDanmaku ? '关闭' : '开启'}弹幕",
-                        style: btnStyle,
-                        onPressed: () {
-                          final newVal = !enableShowDanmaku;
-                          plPlayerController.enableShowDanmaku.value = newVal;
-                          if (!plPlayerController.tempPlayerConf) {
-                            setting.put(
-                              SettingBoxKey.enableShowDanmaku,
-                              newVal,
-                            );
-                          }
-                        },
-                        icon: enableShowDanmaku
-                            ? const Icon(
-                                size: 20,
-                                CustomIcons.dm_on,
-                                color: Colors.white,
-                              )
-                            : const Icon(
-                                size: 20,
-                                CustomIcons.dm_off,
-                                color: Colors.white,
-                              ),
-                      );
-                    },
+                  child: IconButton(
+                    tooltip: '弹幕设置',
+                    style: btnStyle,
+                    onPressed: showSetDanmaku,
+                    icon: const Icon(
+                      size: 20,
+                      CustomIcons.dm_settings,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
-              ],
-              SizedBox(
-                width: btnWidth,
-                height: btnHeight,
-                child: IconButton(
-                  tooltip: '弹幕设置',
-                  style: btnStyle,
-                  onPressed: showSetDanmaku,
-                  icon: const Icon(
-                    size: 20,
-                    CustomIcons.dm_settings,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
               if (Platform.isAndroid ||
                   (PlatformUtils.isDesktop && !isFullScreen))
                 SizedBox(
@@ -1972,7 +1980,6 @@ class HeaderControlState extends State<HeaderControl>
   }
 }
 
-
 /// 播放器弹幕列表面板；底部队列弹层与右栏页签共用同一实现。
 class DanmakuPoolPanel extends StatefulWidget {
   const DanmakuPoolPanel({
@@ -2047,13 +2054,14 @@ class _DanmakuPoolPanelState extends State<DanmakuPoolPanel> {
               ),
               if (item.content.selfSend)
                 iconButton(
-                  onPressed: () => HeaderControl.deleteDanmaku(
-                    extra.id,
-                    plPlayerController.cid!,
-                  ).then((_) {
-                    item.expired = true;
-                    if (mounted) setState(() {});
-                  }),
+                  onPressed: () =>
+                      HeaderControl.deleteDanmaku(
+                        extra.id,
+                        plPlayerController.cid!,
+                      ).then((_) {
+                        item.expired = true;
+                        if (mounted) setState(() {});
+                      }),
                   icon: const Icon(CustomIcons.player_dm_tip_recall),
                 )
               else
@@ -2080,59 +2088,62 @@ class _DanmakuPoolPanelState extends State<DanmakuPoolPanel> {
     final staticList = ctr.staticDanmaku.nonNulls.toList();
     final scrollList = ctr.scrollDanmaku.expand((e) => e).toList();
     final specialList = ctr.specialDanmaku.toList();
-    final hasData = staticList.isNotEmpty || scrollList.isNotEmpty || specialList.isNotEmpty;
+    final hasData =
+        staticList.isNotEmpty ||
+        scrollList.isNotEmpty ||
+        specialList.isNotEmpty;
     return Material(
       color: AppThemeColors.layerOf(colorScheme),
       child: Column(
         children: [
           if (widget.showHeader) ...[
-          Container(
-            height: 45,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.outline.withValues(alpha: 0.1),
+            Container(
+              height: 45,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.outline.withValues(alpha: 0.1),
+                  ),
                 ),
               ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('弹幕列表'),
+                  iconButton(
+                    onPressed: () => setState(() {}),
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('弹幕列表'),
-                iconButton(
-                  onPressed: () => setState(() {}),
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
+          ],
+          Expanded(
+            child: Material(
+              type: MaterialType.transparency,
+              clipBehavior: Clip.hardEdge,
+              borderRadius: BorderRadius.vertical(
+                bottom: Radius.circular(widget.showHeader ? 12 : 0),
+              ),
+              child: CustomScrollView(
+                slivers: [
+                  ?_buildList(staticList),
+                  ?_buildList(scrollList),
+                  ?_buildList(specialList),
+                  if (!hasData)
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(child: Text('暂无弹幕')),
+                    ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                ],
+              ),
             ),
           ),
         ],
-        Expanded(
-          child: Material(
-            type: MaterialType.transparency,
-            clipBehavior: Clip.hardEdge,
-            borderRadius: BorderRadius.vertical(
-              bottom: Radius.circular(widget.showHeader ? 12 : 0),
-            ),
-            child: CustomScrollView(
-              slivers: [
-                ?_buildList(staticList),
-                ?_buildList(scrollList),
-                ?_buildList(specialList),
-                if (!hasData)
-                  const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: Text('暂无弹幕')),
-                  ),
-                const SliverToBoxAdapter(child: SizedBox(height: 12)),
-              ],
-            ),
-          ),
-        ),
-      ],
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:PiliPlus/common/dial_prefix.dart';
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/radio_widget.dart';
 import 'package:PiliPlus/http/init.dart';
@@ -689,9 +690,9 @@ class LoginPageController extends GetxController
         actionsPadding: const .only(left: 16, right: 16, bottom: 10),
         content: SingleChildScrollView(
           child: AnimatedSize(
-            curve: Curves.easeIn,
+            curve: MotionTokens.enter,
             alignment: .topCenter,
-            duration: const Duration(milliseconds: 200),
+            duration: MotionTokens.durationOf(context, MotionTokens.menu),
             child: quickSelect
                 ? Builder(
                     builder: (context) => RadioGroup<Account>(

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// WinUI 3 风格的弹层入场过渡：150ms 淡入 + 8px 上移（fastOutSlowIn）。
@@ -23,7 +24,7 @@ class WinUiEntrance extends StatelessWidget {
     if (!enabled) return child;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: duration,
+      duration: MotionTokens.durationOf(context, duration),
       curve: Curves.fastOutSlowIn,
       builder: (context, t, child) => Opacity(
         opacity: t,

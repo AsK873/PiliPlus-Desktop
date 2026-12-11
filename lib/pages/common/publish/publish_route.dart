@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,8 +14,10 @@ class PublishRoute<T> extends PopupRoute<T> {
   }) : transitionDuration =
            transitionDuration ??
            (PlatformUtils.isDesktop
-               ? const Duration(milliseconds: 400)
-               : const Duration(milliseconds: 500));
+               ? MotionTokens.durationFromPlatform(MotionTokens.page)
+               : MotionTokens.durationFromPlatform(
+                   const Duration(milliseconds: 260),
+                 ));
 
   final RoutePageBuilder pageBuilder;
 

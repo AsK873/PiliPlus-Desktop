@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_card_colors.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
@@ -153,6 +154,7 @@ class FavVideoCardH extends StatelessWidget {
   }
 
   Widget content(BuildContext context, ColorScheme colorScheme, bool isOwner) {
+    final metaColor = VideoCardColors.metaColor(colorScheme.brightness);
     return Expanded(
       child: Stack(
         clipBehavior: Clip.none,
@@ -188,7 +190,7 @@ class FavVideoCardH extends StatelessWidget {
                 style: TextStyle(
                   height: 1,
                   fontSize: 12,
-                  color: colorScheme.outline,
+                  color: metaColor,
                 ),
               ),
               if (item.type != 24)
@@ -198,10 +200,12 @@ class FavVideoCardH extends StatelessWidget {
                     StatWidget(
                       type: StatType.play,
                       value: item.cntInfo?.play,
+                      color: metaColor,
                     ),
                     StatWidget(
                       type: StatType.danmaku,
                       value: item.cntInfo?.danmaku,
+                      color: metaColor,
                     ),
                   ],
                 ),

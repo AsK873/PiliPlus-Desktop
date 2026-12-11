@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_card.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_search_box.dart';
@@ -695,8 +696,10 @@ class _MediaPageState extends CommonPageState<MinePage>
     final double sidePad = _sidePad(context);
     // 预览区高度：页面正文实际可用高度（LayoutBuilder 的约束）− 预览区之外的
     // 固定高度；下限 [_previewMinHeight] 保证小窗口下视频区不会过小。
-    final double previewHeight = (viewportHeight - _previewTopReserve)
-        .clamp(_previewMinHeight, double.infinity);
+    final double previewHeight = (viewportHeight - _previewTopReserve).clamp(
+      _previewMinHeight,
+      double.infinity,
+    );
     return ListView(
       padding: EdgeInsets.only(
         left: sidePad + WinUi.padPage,
@@ -1074,8 +1077,8 @@ class _MediaPageState extends CommonPageState<MinePage>
       return DesktopCard(
         padding: const EdgeInsets.all(WinUi.pad),
         child: LayoutBuilder(
-          builder: (context, constraints) => constraints.maxWidth >
-                  _userCardWideBreakpoint
+          builder: (context, constraints) =>
+              constraints.maxWidth > _userCardWideBreakpoint
               // 宽窗：与既有实现逐像素一致（头像 64 + gap16 + 中间信息列
               // + gap24 + 1px 竖线 + 3x84 统计）
               ? Row(
@@ -1377,8 +1380,24 @@ class _ShortcutPreviewState extends State<_ShortcutPreview>
   @override
   void initState() {
     super.initState();
+    _controller.duration = MotionTokens.reduceMotionFromPlatform()
+        ? Duration.zero
+        : _duration;
     // 预览首次出现时同样播一次入场动画（切换入口时由 didUpdateWidget 重播）
     _controller.forward(from: 0.0);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = MotionTokens.reduceMotion(context);
+    final target = MotionTokens.durationOf(context, _duration);
+    if (_controller.duration != target) {
+      _controller.duration = target;
+    }
+    if (reduce && _controller.isAnimating) {
+      _controller.value = 1.0;
+    }
   }
 
   @override
