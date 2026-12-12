@@ -24,7 +24,6 @@
 </p>
 
 <img width="2560" height="1392" alt="屏幕截图 2026-12-12 195205" src="https://github.com/user-attachments/assets/377cee97-b896-4c74-b4fe-97b5ad6abbad" />
-" />
 
 </p>
 
