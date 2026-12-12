@@ -23,11 +23,13 @@
 
 </p>
 
-<img width="2560" height="1392" alt="屏幕截图 2026-10-06 091009" src="https://github.com/user-attachments/assets/863cf357-cc8b-46cd-acfe-d38d8a7e1eca" />
+<img width="2560" height="1392" alt="屏幕截图 2026-12-12 195205" src="https://github.com/user-attachments/assets/377cee97-b896-4c74-b4fe-97b5ad6abbad" />
+" />
 
 </p>
 
-<img width="2560" height="1392" alt="屏幕截图 2026-10-17 212231" src="https://github.com/user-attachments/assets/2c3d7d14-5a34-4628-94a3-869f46e87d01" />
+<img width="2560" height="1392" alt="屏幕截图 2026-12-12 194845" src="https://github.com/user-attachments/assets/b9857ccf-950d-4f74-969f-59d8e91f4d02" />
+" />
 </div>
 
 <br/>
