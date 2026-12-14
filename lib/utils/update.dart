@@ -11,68 +11,41 @@ import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/update/release.dart';
+import 'package:PiliPlus/utils/update/version.dart';
+import 'package:PiliPlus/utils/update/windows_asset.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum _UpdateState { newer, upToDate, unknown }
-
 abstract final class Update {
-  static const int _minBuildTime = 1577836800;
-  static const int _maxBuildTime = 4102444800;
-
-  static final RegExp _windowsAssetPattern = RegExp(
-    r'(^|[-_.])win(64|32|x64)?([-_.]|$)',
-  );
-
   /// 防止启动自动检查与手动检查并发请求/重复弹窗。
   static bool _checking = false;
 
   static bool get _isWindows => Platform.isWindows;
 
-  static String get _localReleaseTag => BuildConfig.releaseTag;
-
-  /// 归一化版本/tag：去掉可选的 v/V 前缀和 +build 后缀。
-  /// 只做格式归一化，不把不同数字版本视为相同。
-  static String _normalizeVersion(String value) {
-    var v = value.trim();
-    if (v.startsWith('v') || v.startsWith('V')) {
-      v = v.substring(1);
-    }
-    return v.split('+').first;
-  }
-
-  static bool _sameVersion(String a, String b) =>
-      _normalizeVersion(a) == _normalizeVersion(b);
-
-  @visibleForTesting
-  static bool sameVersionForTest(String a, String b) => _sameVersion(a, b);
-
-  /// 运行时版本名（去掉 build number），用于匹配 Release 的展示名。
-  ///
-  /// 某些 Release 的 tag 与展示名不同（例如 0.1.0fix / 0.1.1），不能只用 tag；
-  /// 同时 BuildConfig 可能来自过期的本地元数据，不能作为唯一本地版本来源。
-  static String get _localVersionName =>
-      _normalizeVersion(AppVersion.current);
-
-  static bool get _hasValidBuildTime =>
-      BuildConfig.buildTime > _minBuildTime &&
-      BuildConfig.buildTime < _maxBuildTime;
-
-  static bool get _hasBuildMetadata =>
-      _hasValidBuildTime &&
-      BuildConfig.versionName.isNotEmpty &&
-      BuildConfig.versionName != 'SNAPSHOT';
-
-  static bool get _hasReleaseMetadata =>
-      _hasBuildMetadata &&
-      _localReleaseTag.isNotEmpty &&
-      _localReleaseTag != 'SNAPSHOT';
-
   static String get _releaseSourceCodeUrl =>
       _isWindows ? Constants.sourceCodeUrl : Constants.upstreamSourceCodeUrl;
+
+  /// 本地版本优先使用运行期 EXE 版本；旧构建缺少 buildMode/tag/time 时
+  /// 继续用 AppVersion / versionName / releaseTag 兜底，不把旧元数据当成
+  /// 更新检查的硬阻断条件。
+  static UpdateVersion? _resolveLocalVersion() {
+    return UpdateVersion.resolveLocal(
+      appVersion: AppVersion.current,
+      buildVersion: BuildConfig.versionName,
+      releaseTag: BuildConfig.releaseTag,
+    );
+  }
+
+  @visibleForTesting
+  static bool sameVersionForTest(String a, String b) {
+    final left = UpdateVersion.tryParse(a);
+    final right = UpdateVersion.tryParse(b);
+    return left != null && right != null && left.isSameAs(right);
+  }
 
   // 检查更新
   static Future<void> checkUpdate([bool isAuto = true]) async {
@@ -84,10 +57,11 @@ abstract final class Update {
       return;
     }
 
-    if (_isWindows && !_hasReleaseMetadata) {
+    final localVersion = _isWindows ? _resolveLocalVersion() : null;
+    if (_isWindows && localVersion == null) {
       if (!isAuto) {
         _showManualUpdateUnavailable(
-          '当前构建缺少 Release tag、有效构建时间或版本名，无法判断是否为新版本。',
+          '当前构建无法解析本地版本号，无法安全判断是否有新版本。',
         );
       }
       return;
@@ -117,7 +91,7 @@ abstract final class Update {
         return;
       }
       if (_isWindows) {
-        _checkWindowsUpdate(data, isAuto);
+        _checkWindowsUpdate(data, localVersion!, isAuto);
       } else {
         _checkLegacyUpdate(data, isAuto);
       }
@@ -135,59 +109,43 @@ abstract final class Update {
     }
   }
 
-  // Windows 桌面版：正式版、tag 身份、证据式更新判断
-  static void _checkWindowsUpdate(List data, bool isAuto) {
-    final releases = _stableReleases(data);
-    if (releases.isEmpty) {
+  // Windows 桌面版：稳定 Release、语义版本比较
+  static void _checkWindowsUpdate(
+    List data,
+    UpdateVersion localVersion,
+    bool isAuto,
+  ) {
+    final catalog = ReleaseCatalog.fromApi(data);
+    if (catalog.hasConflict) {
+      if (!isAuto) {
+        _showManualUpdateUnavailable(
+          '正式版本 ${catalog.conflictVersion} 存在多个 Release，无法安全选择。',
+        );
+      }
+      return;
+    }
+
+    final latest = catalog.latest;
+    if (latest == null) {
       if (!isAuto) {
         _showManualUpdateUnavailable('暂无可用的正式版本。');
       }
       return;
     }
 
-    final latest = releases.first;
-    final latestTag = _releaseTag(latest);
-    if (latestTag == null) {
-      if (!isAuto) {
-        _showManualUpdateUnavailable('最新正式版缺少 tag，无法判断版本。');
-      }
-      return;
-    }
-
-    final localTag = _localReleaseTag;
-    final localVersionName = _localVersionName;
-    final latestName = _releaseName(latest);
-    final localIndex = releases.indexWhere((item) {
-      final tag = _releaseTag(item);
-      return tag != null && _sameVersion(tag, localTag);
-    });
-    final localNameIndex = releases.indexWhere((item) {
-      final name = _releaseName(item);
-      return name != null && _sameVersion(name, localVersionName);
-    });
-
-    final state = _updateState(
-      localTag: localTag,
-      localVersionName: localVersionName,
-      latestTag: latestTag,
-      latestName: latestName,
-      localIndex: localIndex,
-      localNameIndex: localNameIndex,
-      latest: latest,
-    );
-
-    switch (state) {
-      case _UpdateState.upToDate:
+    final decision = UpdateVersion.decide(localVersion, latest.version);
+    switch (decision) {
+      case UpdateDecision.upToDate:
         if (!isAuto) {
           _showLatestVersionDialog();
         }
         return;
-      case _UpdateState.unknown:
+      case UpdateDecision.unknown:
         if (!isAuto) {
-          _showManualUpdateUnavailable('无法确认远端是否有更新版本。');
+          _showManualUpdateUnavailable('无法确认远端版本。');
         }
         return;
-      case _UpdateState.newer:
+      case UpdateDecision.updateAvailable:
         break;
     }
 
@@ -195,50 +153,17 @@ abstract final class Update {
       final lastTag = GStorage.setting.get(
         SettingBoxKey.updateLastNotifiedTag,
       );
-      if (lastTag == latestTag) return;
+      if (lastTag == latest.tag) return;
     }
 
     _showWindowsUpdateDialog(
       latest,
-      latestTag,
       () => unawaited(
         GStorage.setting
-            .put(SettingBoxKey.updateLastNotifiedTag, latestTag)
+            .put(SettingBoxKey.updateLastNotifiedTag, latest.tag)
             .catchError((Object _) {}),
       ),
     );
-  }
-
-  static _UpdateState _updateState({
-    required String localTag,
-    required String localVersionName,
-    required String latestTag,
-    required String? latestName,
-    required int localIndex,
-    required int localNameIndex,
-    required Map latest,
-  }) {
-    if (_sameVersion(localTag, latestTag) ||
-        (latestName != null && _sameVersion(latestName, localVersionName))) {
-      return _UpdateState.upToDate;
-    }
-
-    // 任何“有更新”的判断都要求最新正式版有可信的 published_at；
-    // 不允许仅凭 tag 字符串不同或 created_at 推断。
-    final published = _publishedTime(latest);
-    if (published == null) return _UpdateState.unknown;
-
-    // 本地 tag/展示名在正式版列表中存在且不是最新：列表按发布时间倒序，
-    // 证明存在比本地 tag 更晚发布的正式版。
-    if (localIndex >= 0 || localNameIndex >= 0) {
-      return _UpdateState.newer;
-    }
-
-    // 本地 tag 不在列表中（已删除、超出分页、预发布等）：
-    // 只有可信的 published_at 晚于构建时间，才认为有更新证据。
-    return published.millisecondsSinceEpoch ~/ 1000 > BuildConfig.buildTime
-        ? _UpdateState.newer
-        : _UpdateState.unknown;
   }
 
   // 非 Windows 平台保留原有更新行为
@@ -339,86 +264,49 @@ abstract final class Update {
     }
   }
 
-  static List<Map> _stableReleases(List data) {
-    final entries = <({Map release, DateTime published})>[];
-    for (final item in data) {
-      if (item is! Map) continue;
-      if (item['draft'] == true || item['prerelease'] == true) continue;
-      final published = _publishedTime(item);
-      if (published == null) continue;
-      entries.add((release: item, published: published));
-    }
-    entries.sort((a, b) => b.published.compareTo(a.published));
-    return [for (final entry in entries) entry.release];
-  }
-
-  static DateTime? _publishedTime(Map release) {
-    final value = release['published_at'];
-    if (value is String && value.isNotEmpty) {
-      return DateTime.tryParse(value);
-    }
-    return null;
-  }
-
-  static String? _releaseTag(Map release) {
+  @visibleForTesting
+  static Map? windowsZipAssetForTest(Map release) {
     final tag = release['tag_name'];
-    if (tag is String && tag.isNotEmpty) return tag;
-    return null;
-  }
-
-  static String? _releaseName(Map release) {
-    final name = release['name'];
-    if (name is String && name.trim().isNotEmpty) return name.trim();
-    return _releaseTag(release);
-  }
-
-  static Map? _findWindowsZipAsset(Map release) {
-    final assets = release['assets'];
-    if (assets is! List) return null;
-    for (final asset in assets) {
-      if (asset is! Map) continue;
-      final name = asset['name'];
-      final url = asset['browser_download_url'];
-      if (name is! String || url is! String || url.isEmpty) continue;
-      final lower = name.toLowerCase();
-      if (!lower.endsWith('.zip')) continue;
-      if (lower.contains('windows') ||
-          lower.contains('desktop') ||
-          _windowsAssetPattern.hasMatch(lower)) {
-        return asset;
-      }
-    }
-    return null;
+    if (tag is! String) return null;
+    final version = UpdateVersion.parseReleaseTag(tag);
+    if (version == null) return null;
+    final selection = WindowsAssetSelector.select(version, release['assets']);
+    return selection.asset;
   }
 
   static void _showWindowsUpdateDialog(
-    Map release,
-    String tag,
+    ReleaseInfo release,
     VoidCallback onShown,
   ) {
-    final name = release['name'];
-    final displayName = name is String && name.trim().isNotEmpty
-        ? name.trim()
-        : tag;
-    final body = release['body'];
-    final notes = body is String ? body.trim() : '';
-    final htmlUrl = release['html_url'];
-    final releaseUrl = htmlUrl is String && htmlUrl.isNotEmpty
-        ? htmlUrl
-        : '${Constants.sourceCodeUrl}/releases/tag/${Uri.encodeComponent(tag)}';
-    final zipAsset = _findWindowsZipAsset(release);
-    final zipUrl = zipAsset?['browser_download_url'];
+    final displayName = release.name;
+    final notes = release.body;
+    final releaseUrl =
+        release.htmlUrl ??
+        '${Constants.sourceCodeUrl}/releases/tag/${Uri.encodeComponent(release.tag)}';
+    final selection = WindowsAssetSelector.select(
+      release.version,
+      release.assets,
+    );
+    final zipUrl = selection.asset?['browser_download_url'];
     final downloadUrl = zipUrl is String && zipUrl.isNotEmpty ? zipUrl : null;
+    final downloadNotice = switch (selection.status) {
+      WindowsAssetStatus.ambiguous =>
+        '发现多个匹配的 Windows ZIP，无法安全选择，请打开 Release 页面手动下载。',
+      WindowsAssetStatus.none =>
+        '该 Release 未提供可识别的 Windows ZIP，请打开 Release 页面查看。',
+      WindowsAssetStatus.selected => null,
+    };
 
     try {
       SmartDialog.show(
         animationType: SmartAnimationType.centerFade_otherSlide,
         builder: (_) => _WindowsUpdateDialog(
           displayName: displayName,
-          tag: tag,
+          tag: release.tag,
           notes: notes,
           releaseUrl: releaseUrl,
           downloadUrl: downloadUrl,
+          downloadNotice: downloadNotice,
           onShown: onShown,
         ),
       ).catchError((Object _) => null);
@@ -532,6 +420,7 @@ class _WindowsUpdateDialog extends StatefulWidget {
     required this.notes,
     required this.releaseUrl,
     required this.downloadUrl,
+    required this.downloadNotice,
     required this.onShown,
   });
 
@@ -540,6 +429,7 @@ class _WindowsUpdateDialog extends StatefulWidget {
   final String notes;
   final String releaseUrl;
   final String? downloadUrl;
+  final String? downloadNotice;
   final VoidCallback onShown;
 
   @override
@@ -595,6 +485,16 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
               ],
               const SizedBox(height: 8),
               Text(widget.notes.isEmpty ? '该版本未提供更新说明' : widget.notes),
+              if (widget.downloadNotice != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  widget.downloadNotice!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colorScheme.outline,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

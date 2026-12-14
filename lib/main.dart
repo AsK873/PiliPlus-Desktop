@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/back_detector.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
+import 'package:PiliPlus/common/widgets/desktop/hover_diag.dart';
 import 'package:PiliPlus/common/widgets/desktop/winui_entrance.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
@@ -89,9 +91,55 @@ Future<void> _initTmpPath() async {
 }
 
 Future<void> _initAppPath() async {
-  appSupportDirPath = (await getApplicationSupportDirectory()).path;
+  final base = await getApplicationSupportDirectory();
+
+  if (kDebugMode && hoverDiagEnabled) {
+    final raw = Platform.environment['PILI_DATA_DIR'];
+    if (raw == null || raw.trim().isEmpty) {
+      _failHoverDataDir('PILI_DATA_DIR is missing or empty');
+    }
+
+    final value = raw.trim();
+    if (!path.isAbsolute(value)) {
+      _failHoverDataDir('PILI_DATA_DIR must be an absolute path: $value');
+    }
+
+    final candidate = path.normalize(path.absolute(value));
+    final basePath = path.normalize(path.absolute(base.path));
+    final candidateLower = candidate.toLowerCase();
+    final baseLower = basePath.toLowerCase();
+
+    if (candidateLower == baseLower ||
+        path.isWithin(baseLower, candidateLower) ||
+        path.isWithin(candidateLower, baseLower)) {
+      _failHoverDataDir(
+        'PILI_DATA_DIR must be outside the existing app support directory: '
+        '$candidate',
+      );
+    }
+
+    final dir = Directory(candidate);
+    try {
+      await dir.create(recursive: true);
+      // Fail fast if the directory is not writable, instead of falling back.
+      final probe = File(path.join(candidate, '.pili_data_dir_probe'));
+      await probe.writeAsString('ok', flush: true);
+      await probe.delete();
+    } catch (e) {
+      _failHoverDataDir('PILI_DATA_DIR is not writable: $candidate ($e)');
+    }
+
+    appSupportDirPath = candidate;
+    return;
+  }
+
+  appSupportDirPath = base.path;
 }
 
+Never _failHoverDataDir(String reason) {
+  stderr.writeln('[HOVER_DIAG] DATA_DIR_FAIL $reason');
+  exit(1);
+}
 /// 窗口最小尺寸的固定设计值（**外框**的 logical 值：window_manager 原生侧在
 /// WM_GETMINMAXINFO 里再乘窗口真实 dpr，与应用内设置无关）。
 ///
@@ -111,7 +159,47 @@ const Size kWindowMinimumSize = Size(960, 640);
 /// （`WindowOptions.minimumSize`、`pages/main/view.dart`）。
 Size windowMinimumSize() => kWindowMinimumSize;
 
-void main() async {
+/// 发布验证专用：读取最终可执行文件实际编译进去的 [BuildConfig]。
+///
+/// 该分支不初始化 Flutter、存储、网络或窗口，只把运行期常量写入指定文件后返回。
+/// 由 `verify-release.ps1` 调用，用于证明 AOT 产物真实使用的构建身份，而不是只搜索
+/// 二进制字符串或读取外部 manifest。
+String? _buildIdentityOutputPath(List<String> args) {
+  const prefix = '--build-identity-out=';
+  for (final arg in args) {
+    if (arg.startsWith(prefix)) {
+      final path = arg.substring(prefix.length).trim();
+      if (path.isNotEmpty) return path;
+    }
+  }
+  return null;
+}
+
+Future<void> _writeBuildIdentity(String outputPath) async {
+  final file = File(outputPath);
+  await file.parent.create(recursive: true);
+  await file.writeAsString(
+    jsonEncode({
+      'versionName': BuildConfig.versionName,
+      'versionCode': BuildConfig.versionCode,
+      'releaseTag': BuildConfig.releaseTag,
+      'buildTime': BuildConfig.buildTime,
+      'commitHash': BuildConfig.commitHash,
+      'buildMode': BuildConfig.buildMode,
+      'dirty': BuildConfig.dirty,
+    }),
+    flush: true,
+  );
+}
+
+void main(List<String> args) async {
+  final identityOutput = _buildIdentityOutputPath(args);
+  if (identityOutput != null) {
+    // 验证模式只写入运行期常量并返回，不启动 Flutter / 存储 / 网络。
+    await _writeBuildIdentity(identityOutput);
+    return;
+  }
+
   WidgetsFlutterBinding.ensureInitialized();
   await AppVersion.load();
   MediaKit.ensureInitialized();
@@ -122,6 +210,10 @@ void main() async {
     await Utils.copyText(e.toString(), needToast: false);
     if (kDebugMode) debugPrint('GStorage init error: $e');
     exit(0);
+  }
+  if (kDebugMode && hoverDiagEnabled) {
+    // The isolated diagnostic profile must not touch the shared Documents log.
+    await GStorage.setting.put(SettingBoxKey.enableLog, false);
   }
   await Future.wait([
     _initDownPath(),

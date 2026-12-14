@@ -16,6 +16,12 @@ on:
         default: ""
         type: string
 
+# Single job includes build + release. Job-scoped contents:write is required by
+# action-gh-release; splitting build/release would require artifact handoff and
+# is outside this dependency-restore-only change.
+permissions:
+  contents: write
+
 jobs:
   build-windows-app:
     name: Release Windows x64
@@ -46,28 +52,82 @@ jobs:
         shell: pwsh
         env:
           PILI_TAG: ${{ inputs.tag }}
+          PILI_BUILD_MODE: ${{ inputs.tag != '' && 'Official' || 'Local' }}
         run: lib/scripts/build.ps1
 
-      - name: Apply Patch
+      - name: Check dependency lock
         shell: pwsh
-        run: lib/scripts/patch.ps1 windows
+        run: |
+          if (-not (Test-Path -LiteralPath 'pubspec.lock')) {
+            throw 'pubspec.lock is missing.'
+          }
+          git ls-files --error-unmatch pubspec.lock
+          if ($LASTEXITCODE -ne 0) {
+            throw 'pubspec.lock is not tracked by Git.'
+          }
+          $lockStatus = git status --porcelain -- pubspec.lock
+          if (-not [string]::IsNullOrWhiteSpace($lockStatus)) {
+            throw "pubspec.lock is already modified before dependency restore: $lockStatus"
+          }
 
-      - name: Build verified Windows release
+      - name: Restore Flutter dependencies
+        shell: pwsh
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+          git diff --exit-code -- pubspec.lock
+          if ($LASTEXITCODE -ne 0) {
+            throw 'flutter pub get changed pubspec.lock; refuse to continue with a rewritten lockfile.'
+          }
+          if (-not (Test-Path -LiteralPath '.dart_tool\package_config.json')) {
+            throw 'flutter pub get completed but .dart_tool/package_config.json is missing.'
+          }
+
+      - name: Test update metadata
+        shell: pwsh
+        run: |
+          flutter test --no-pub test/utils/update_version_test.dart
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+      - name: Analyze release metadata sources
+        shell: pwsh
+        run: |
+          dart analyze lib/build_config.dart lib/main.dart lib/utils/update.dart lib/utils/update/version.dart lib/utils/update/release.dart lib/utils/update/windows_asset.dart
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+      - name: Build Windows release
         shell: pwsh
         run: |
           flutter build windows --release --no-pub --dart-define-from-file=pili_release.json
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+      - name: Generate and verify manifest
+        shell: pwsh
+        run: |
           lib/scripts/verify-release.ps1 `
             -ReleaseDir build/windows/x64/runner/Release `
             -ExpectedVersion "${{ env.version }}" `
+            -MetadataPath pili_release.json `
             -GenerateManifest `
             -BuildId "${{ github.run_id }}-${{ github.run_attempt }}" `
-            -GitCommit "${{ github.sha }}" `
             -BuildDir . `
             -Flutter flutter
 
       - name: Build Windows installer
+        shell: pwsh
         run: |
           fastforge package --platform windows --targets exe --flutter-build-args="dart-define-from-file=pili_release.json,no-pub" --skip-clean
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
 
       - name: Verify final Windows artifacts
         shell: pwsh
@@ -75,6 +135,7 @@ jobs:
           lib/scripts/verify-release.ps1 `
             -ReleaseDir build/windows/x64/runner/Release `
             -ExpectedVersion "${{ env.version }}" `
+            -MetadataPath pili_release.json `
             -RequireManifest
 
       - name: Prepare Upload
@@ -82,11 +143,11 @@ jobs:
           mkdir -p Release/PiliPlus-Win
           mkdir -p PiliPlus-Win-Setup
           mv build/windows/x64/runner/Release/* Release/PiliPlus-Win/
-          mv dist/**/*.exe PiliPlus-Win-Setup/PiliPlus_windows_${{env.version}}_x64_setup.exe
+          mv dist/**/*.exe PiliPlus-Win-Setup/PiliPlus-Desktop-${{env.version}}-setup.exe
 
       - name: Compress
         run: |
-          Compress-Archive -Path "Release/PiliPlus-Win" -DestinationPath "PiliPlus_windows_${{env.version}}_x64_portable.zip"
+          Compress-Archive -Path "Release/PiliPlus-Win/*" -DestinationPath "PiliPlus-Desktop-${{env.version}}.zip"
         shell: pwsh
 
       - name: Release
@@ -96,19 +157,19 @@ jobs:
           tag_name: ${{ inputs.tag }}
           name: ${{ inputs.tag }}
           files: |
-            PiliPlus_windows_*.zip
-            PiliPlus-Win-Setup/PiliPlus_windows_*.exe
+            PiliPlus-Desktop-*.zip
+            PiliPlus-Win-Setup/PiliPlus-Desktop-*.exe
 
       - name: Upload windows file release
         uses: actions/upload-artifact@v7
         with:
           archive: false
           name: Windows-file-x64-release
-          path: PiliPlus_windows_*.zip
+          path: PiliPlus-Desktop-*.zip
 
       - name: Upload windows setup release
         uses: actions/upload-artifact@v7
         with:
           archive: false
           name: Windows-setup-x64-release
-          path: PiliPlus-Win-Setup/PiliPlus_windows_*.exe
+          path: PiliPlus-Win-Setup/PiliPlus-Desktop-*.exe

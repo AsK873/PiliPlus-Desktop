@@ -74,6 +74,8 @@ import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, clampDouble;
+import 'package:flutter/gestures.dart'
+    show GestureBinding, PointerScrollEvent, PointerSignalEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
@@ -2101,6 +2103,34 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return null;
   }
 
+  /// 桌面端播放列表滚轮边界。
+  ///
+  /// 内层 [EpisodePanel] 自身是竖向 [Scrollable]；当它到达顶部/底部时，
+  /// Flutter 的 [Scrollable] 不再向 PointerSignalResolver 注册滚轮事件，
+  /// 事件会继续落到外层右栏 [CustomScrollView]，导致右栏整体滚动。
+  /// 本 [Listener] 位于内层之上、外层之下：内层能滚时它先注册，本层被忽略；
+  /// 内层到边界不注册时，本层抢先用 PointerSignalResolver 消费事件。
+  Widget _playlistWheelBoundary({required Widget child}) {
+    if (!PlatformUtils.isDesktop) {
+      return child;
+    }
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerSignal: _absorbPlaylistWheel,
+      child: child,
+    );
+  }
+
+  /// 消费播放列表边界处的竖向滚轮事件：不滚动任何位置，只回应引擎已处理。
+  void _absorbPlaylistWheel(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) {
+      return;
+    }
+    GestureBinding.instance.pointerSignalResolver.register(event, (event) {
+      event.respond(allowPlatformDefault: false);
+    });
+  }
+
   /// 桌面右栏「播放列表」独立区域（分P / 合集通用）：
   ///
   /// - **固定高度**（取「可视高度的 38%」与 [_kSeasonPlaylistMaxHeight] 的较小值，
@@ -2158,53 +2188,54 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         clientHeight - _kRightPanelTabBarHeight >= _kSeasonPlaylistMinViewport
         ? base + _kSeasonPlaylistExtra
         : base;
-    return KeepAliveWrapper(
-      child: SizedBox(
-        height: fullHeight,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(DesktopTokens.radius),
-          child: ScrollbarTheme(
-            data: const ScrollbarThemeData(
-              thumbVisibility: WidgetStatePropertyAll(false),
-            ),
-            child: EpisodePanel(
-              key: ValueKey(playlistPanelKey),
-              heroTag: heroTag,
-              enableSlide: false,
-              ugcIntroController: videoDetailController.isUgc
-                  ? ugcIntroController
-                  : null,
-              type: isSeason ? EpisodeType.season : EpisodeType.part,
-              initialTabIndex: isSeason ? safeSectionIndex : 0,
-              cover: videoDetailController.cover.value,
-              seasonId: isSeason ? videoDetail.ugcSeason!.id : null,
-              list: isSeason ? seasonSections! : [videoDetail.pages!],
-              bvid: videoDetailController.bvid,
-              aid: videoDetailController.aid,
-              cid: isSeason
-                  ? (currentEpisodeCid ??
-                        videoDetailController.seasonCid ??
-                        videoDetailController.cid.value)
-                  : videoDetailController.cid.value,
-              isReversed: isSeason
-                  ? seasonSections![safeSectionIndex].isReversed
-                  : videoDetail.isPageReversed,
-              onChangeEpisode: videoDetailController.isUgc
-                  ? ugcIntroController.onChangeEpisode
-                  : pgcIntroController.onChangeEpisode,
-              // 列表内已是右栏上下文：不显示头部标题（避免与右栏其它标题重复）
-              showTitle: false,
-              showPlaylistBackground: true,
-              headerTitle: seasonTitle,
-              enableNestedPages: enableNestedPages,
-              // 内嵌小视口：底部留白收紧（弹层口径的 +100 在这里会占掉大半可视高度）
-              bottomPadding: DesktopTokens.sidePanelSp(8),
-              isSupportReverse: videoDetailController.isUgc,
-              onReverse: () => onReversePlay(isSeason: isSeason),
-            ),
+    final playlist = SizedBox(
+      height: fullHeight,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(DesktopTokens.radius),
+        child: ScrollbarTheme(
+          data: const ScrollbarThemeData(
+            thumbVisibility: WidgetStatePropertyAll(false),
+          ),
+          child: EpisodePanel(
+            key: ValueKey(playlistPanelKey),
+            heroTag: heroTag,
+            enableSlide: false,
+            ugcIntroController: videoDetailController.isUgc
+                ? ugcIntroController
+                : null,
+            type: isSeason ? EpisodeType.season : EpisodeType.part,
+            initialTabIndex: isSeason ? safeSectionIndex : 0,
+            cover: videoDetailController.cover.value,
+            seasonId: isSeason ? videoDetail.ugcSeason!.id : null,
+            list: isSeason ? seasonSections! : [videoDetail.pages!],
+            bvid: videoDetailController.bvid,
+            aid: videoDetailController.aid,
+            cid: isSeason
+                ? (currentEpisodeCid ??
+                      videoDetailController.seasonCid ??
+                      videoDetailController.cid.value)
+                : videoDetailController.cid.value,
+            isReversed: isSeason
+                ? seasonSections![safeSectionIndex].isReversed
+                : videoDetail.isPageReversed,
+            onChangeEpisode: videoDetailController.isUgc
+                ? ugcIntroController.onChangeEpisode
+                : pgcIntroController.onChangeEpisode,
+            // 列表内已是右栏上下文：不显示头部标题（避免与右栏其它标题重复）
+            showTitle: false,
+            showPlaylistBackground: true,
+            headerTitle: seasonTitle,
+            enableNestedPages: enableNestedPages,
+            // 内嵌小视口：底部留白收紧（弹层口径的 +100 在这里会占掉大半可视高度）
+            bottomPadding: DesktopTokens.sidePanelSp(8),
+            isSupportReverse: videoDetailController.isUgc,
+            onReverse: () => onReversePlay(isSeason: isSeason),
           ),
         ),
       ),
+    );
+    return KeepAliveWrapper(
+      child: _playlistWheelBoundary(child: playlist),
     );
   }
 

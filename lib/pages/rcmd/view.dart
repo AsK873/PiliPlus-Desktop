@@ -4,6 +4,8 @@ import 'package:PiliPlus/common/skeleton/video_card_v.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
+import 'package:PiliPlus/common/widgets/desktop/hover_diag.dart';
+import 'package:PiliPlus/common/widgets/desktop/hover_diag_pointer_scope.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_v.dart';
@@ -20,6 +22,7 @@ import 'package:flutter/rendering.dart'
         axisDirectionIsReversed;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart';
 
 class RcmdPage extends StatefulWidget {
   const RcmdPage({super.key});
@@ -29,11 +32,81 @@ class RcmdPage extends StatefulWidget {
 }
 
 class _RcmdPageState extends State<RcmdPage>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, WindowListener {
   final controller = Get.put(RcmdController());
+  bool _dragResetScheduled = false;
+  int _dragResetAttempts = 0;
 
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    windowManager.addListener(this);
+  }
+
+  @override
+  void dispose() {
+    windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  @override
+  void onWindowMaximize() {
+    HoverDiag.log('FIX_WINDOW', layer: 'FIX', source: 'maximize');
+    _scheduleDragReset();
+  }
+
+  @override
+  void onWindowUnmaximize() {
+    HoverDiag.log('FIX_WINDOW', layer: 'FIX', source: 'unmaximize');
+    _scheduleDragReset();
+  }
+
+  void _scheduleDragReset() {
+    if (_dragResetScheduled) return;
+    _dragResetScheduled = true;
+    _dragResetAttempts = 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _runDragReset());
+  }
+
+  void _runDragReset() {
+    _dragResetScheduled = false;
+    if (!mounted) return;
+    final scrollController = controller.scrollController;
+    if (!scrollController.hasClients) return;
+    final position = scrollController.position;
+    HoverDiag.log(
+      'FIX_CHECK',
+      layer: 'FIX',
+      source: 'postframe',
+      geometry: 'shouldIgnore=${position.shouldIgnorePointer};'
+          'pixels=${position.pixels.toStringAsFixed(3)};'
+          'max=${position.maxScrollExtent.toStringAsFixed(3)}',
+    );
+    if (!position.shouldIgnorePointer) {
+      if (_dragResetAttempts < 2) {
+        _dragResetAttempts++;
+        _dragResetScheduled = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _runDragReset());
+      }
+      return;
+    }
+    position.jumpTo(position.pixels);
+    HoverDiag.log(
+      'FIX_JUMPED',
+      layer: 'FIX',
+      source: 'afterJump',
+      geometry: 'shouldIgnore=${position.shouldIgnorePointer};'
+          'pixels=${position.pixels.toStringAsFixed(3)}',
+    );
+    if (_dragResetAttempts < 2) {
+      _dragResetAttempts++;
+      _dragResetScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _runDragReset());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,29 +119,35 @@ class _RcmdPageState extends State<RcmdPage>
       decoration: const BoxDecoration(borderRadius: Style.mdRadius),
       child: refreshIndicator(
         onRefresh: controller.onRefresh,
-        child: CustomScrollView(
-          controller: controller.scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: const .only(top: Style.cardSpace, bottom: 100),
-              // 桌面端首页不再做内容限宽：网格铺满侧栏右侧的全部可用宽度，
-              // 左缘 = 正文左边距 Style.safeSpace（x = 12），列宽随可用宽度
-              // 等比例放大（见 [_HomeGridDelegate]），最大化时两侧不留大面积空白。
-              // 传 double.infinity ⇒ CenteredSliverConstrainedCrossAxis 直接沿用
-              // 父级 crossAxisExtent（偏移 0），既去掉 1480 限宽又保持左对齐。
-              //
-              // 注意：首页 TabBar（pages/home/view.dart）的限宽/居中几何未改动，
-              // 它仍按 Style.contentMaxWidth = 1480 居中，因此超宽屏下 TabBar
-              // 与网格不再左右缘重合（本轮只调整首页视频区域布局）。
-              sliver: desktopLimitSliver(
-                Obx(
-                  () => _buildBody(colorScheme, controller.loadingState.value),
+        child: HoverDiagPointerScope(
+          region: 'home-grid',
+          child: CustomScrollView(
+            controller: controller.scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const .only(top: Style.cardSpace, bottom: 100),
+                // 桌面端首页不再做内容限宽：网格铺满侧栏右侧的全部可用宽度，
+                // 左缘 = 正文左边距 Style.safeSpace（x = 12），列宽随可用宽度
+                // 等比例放大（见 [_HomeGridDelegate]），最大化时两侧不留大面积空白。
+                // 传 double.infinity ⇒ CenteredSliverConstrainedCrossAxis 直接沿用
+                // 父级 crossAxisExtent（偏移 0），既去掉 1480 限宽又保持左对齐。
+                //
+                // 注意：首页 TabBar（pages/home/view.dart）的限宽/居中几何未改动，
+                // 它仍按 Style.contentMaxWidth = 1480 居中，因此超宽屏下 TabBar
+                // 与网格不再左右缘重合（本轮只调整首页视频区域布局）。
+                sliver: desktopLimitSliver(
+                  Obx(
+                    () => _buildBody(
+                      colorScheme,
+                      controller.loadingState.value,
+                    ),
+                  ),
+                  maxWidth: double.infinity,
                 ),
-                maxWidth: double.infinity,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -127,6 +206,7 @@ class _RcmdPageState extends State<RcmdPage>
                         : index;
                     return _buildCard(
                       response[actualIndex],
+                      diagIndex: index,
                       onRemove: () {
                         if (controller.lastRefreshAt != null &&
                             actualIndex < controller.lastRefreshAt!) {
@@ -141,6 +221,7 @@ class _RcmdPageState extends State<RcmdPage>
                   } else {
                     return _buildCard(
                       response[index],
+                      diagIndex: index,
                       onRemove: () => controller.loadingState
                         ..value.data!.removeAt(index)
                         ..refresh(),
@@ -171,9 +252,16 @@ class _RcmdPageState extends State<RcmdPage>
   Widget _buildCard(
     dynamic videoItem, {
     required VoidCallback onRemove,
+    int? diagIndex,
   }) => LayoutBuilder(
     builder: (context, constraints) {
       final width = gridDelegate.widthFor(constraints.maxWidth);
+      final bvid = videoItem.bvid as String?;
+      final diagId = hoverDiagEnabled
+          ? (bvid != null && bvid.isNotEmpty
+                ? 'bvid:$bvid'
+                : 'aid:${videoItem.aid ?? 'unknown'}')
+          : null;
       return desktopCard(
         VideoCardV(
           videoItem: videoItem,
@@ -181,6 +269,8 @@ class _RcmdPageState extends State<RcmdPage>
           textScale: PlatformUtils.isDesktop ? width.textScale : 1.0,
         ),
         prefetchBvid: videoItem.bvid,
+        diagId: diagId,
+        diagIndex: diagIndex,
       );
     },
   );

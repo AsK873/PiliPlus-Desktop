@@ -159,3 +159,5 @@ test/**
 !test/common/widgets/
 !test/common/widgets/image_viewer/
 !test/common/widgets/image_viewer/*_test.dart
+!test/utils/
+!test/utils/update_version_test.dart

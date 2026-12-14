@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/theme/app_theme_colors.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_search_panel.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_shortcuts.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_side_bar.dart';
+import 'package:PiliPlus/common/widgets/desktop/hover_diag.dart';
 import 'package:PiliPlus/common/widgets/desktop/desktop_tokens.dart';
 import 'package:PiliPlus/main.dart' show windowMinimumSize;
 import 'package:PiliPlus/common/widgets/desktop/desktop_top_bar.dart';
@@ -292,12 +293,36 @@ class _MainAppState extends PopScopeState<MainApp>
   void onWindowMaximize() {
     PlPlayerController.instance?.markWindowChanged();
     _setting.put(SettingBoxKey.isWindowMaximized, true);
+    if (hoverDiagEnabled) {
+      HoverDiag.setWindowState('MAXIMIZED');
+      HoverDiag.log(
+        'WINDOW',
+        layer: 'WINDOW',
+        source: 'onWindowMaximize',
+        windowStateOverride: 'MAXIMIZED',
+        media: MediaQuery.sizeOf(context),
+        view: View.of(context).physicalSize,
+        dpr: View.of(context).devicePixelRatio,
+      );
+    }
   }
 
   @override
   void onWindowUnmaximize() {
     PlPlayerController.instance?.markWindowChanged();
     _setting.put(SettingBoxKey.isWindowMaximized, false);
+    if (hoverDiagEnabled) {
+      HoverDiag.setWindowState('RESTORED');
+      HoverDiag.log(
+        'WINDOW',
+        layer: 'WINDOW',
+        source: 'onWindowUnmaximize',
+        windowStateOverride: 'RESTORED',
+        media: MediaQuery.sizeOf(context),
+        view: View.of(context).physicalSize,
+        dpr: View.of(context).devicePixelRatio,
+      );
+    }
   }
 
   @override

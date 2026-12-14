@@ -3,13 +3,14 @@ param(
     [string]$ExpectedVersion = '',
     [string]$ManifestPath = '',
     [string]$ManifestOut = '',
+    [string]$MetadataPath = '',
     [string]$BuildId = '',
-    [string]$GitCommit = 'LOCAL-TEST',
     [string]$BuildDir = '',
     [string]$Flutter = '',
     [switch]$InstalledDirectory,
     [switch]$GenerateManifest,
-    [switch]$RequireManifest
+    [switch]$RequireManifest,
+    [switch]$SkipRuntimeIdentity
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,22 +21,37 @@ if ([string]::IsNullOrWhiteSpace($ManifestPath)) {
     $ManifestPath = Join-Path $ReleaseDir 'build-manifest.json'
 }
 
+$metadata = $null
+if (-not [string]::IsNullOrWhiteSpace($MetadataPath)) {
+    $metadata = Read-BuildMetadataFile -Path $MetadataPath
+}
+
 if ([string]::IsNullOrWhiteSpace($ExpectedVersion)) {
-    if (Test-Path -LiteralPath $ManifestPath) {
+    if ($null -ne $metadata) {
+        $ExpectedVersion = $metadata.version.ProductVersion
+    } elseif (Test-Path -LiteralPath $ManifestPath) {
         $manifestHead = Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
         $ExpectedVersion = [string]$manifestHead.app.productVersion
     } else {
-        throw 'ExpectedVersion is required when no manifest exists.'
+        throw 'ExpectedVersion is required when no manifest/metadata exists.'
     }
 }
 $version = Get-VersionInfoFromString -Version $ExpectedVersion
+if ($null -ne $metadata -and
+    $metadata.version.ProductVersion -ne $version.ProductVersion) {
+    throw "Metadata version $($metadata.version.ProductVersion) does not match expected $($version.ProductVersion)"
+}
 
 Assert-RequiredReleaseFiles -ReleaseDir $ReleaseDir
 Assert-ExeVersion -ReleaseDir $ReleaseDir -Version $version
+if (-not [string]::IsNullOrWhiteSpace($BuildDir)) {
+    Assert-FlutterGeneratedVersion -BuildDir $BuildDir -Version $version
+}
 
 $flutterVersion = ''
 $dartVersion = ''
 $nativeFingerprint = ''
+$toolchain = $null
 if (-not [string]::IsNullOrWhiteSpace($Flutter)) {
     $flutterInfo = Get-FlutterVersionInfo -Flutter $Flutter
     $flutterVersion = $flutterInfo.Flutter
@@ -45,12 +61,16 @@ if (-not [string]::IsNullOrWhiteSpace($Flutter)) {
             -BuildDir $BuildDir `
             -ProductVersion $version.ProductVersion `
             -FlutterVersion $flutterVersion
+        $toolchain = Get-ToolchainInfo -FlutterInfo $flutterInfo -BuildDir $BuildDir
     }
 }
 
 if ($GenerateManifest) {
+    if ($null -eq $metadata) {
+        throw '-GenerateManifest requires -MetadataPath; refusing to invent build identity.'
+    }
     if ([string]::IsNullOrWhiteSpace($BuildId)) {
-        $BuildId = 'manual-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+        $BuildId = 'manual-' + $metadata.buildTime
     }
     $cmakeGenerator = if ([string]::IsNullOrWhiteSpace($BuildDir)) {
         'unknown'
@@ -59,11 +79,11 @@ if ($GenerateManifest) {
     }
     $manifest = New-BuildManifest `
         -ReleaseDir $ReleaseDir `
-        -Version $version `
+        -Metadata $metadata `
         -BuildId $BuildId `
-        -GitCommit $GitCommit `
         -FlutterVersion $flutterVersion `
         -DartVersion $dartVersion `
+        -Toolchain $toolchain `
         -NativeFingerprint $nativeFingerprint `
         -CMakeGenerator $cmakeGenerator
     $targetManifest = if ([string]::IsNullOrWhiteSpace($ManifestOut)) {
@@ -75,7 +95,8 @@ if ($GenerateManifest) {
     $ManifestPath = $targetManifest
 }
 
-if ($RequireManifest -or (Test-Path -LiteralPath $ManifestPath)) {
+$manifest = $null
+if (Test-Path -LiteralPath $ManifestPath) {
     $allowedExtraFiles = if ($InstalledDirectory) {
         @('unins000.exe', 'unins000.dat', 'unins000.msg')
     } else {
@@ -85,8 +106,54 @@ if ($RequireManifest -or (Test-Path -LiteralPath $ManifestPath)) {
         -ReleaseDir $ReleaseDir `
         -ManifestPath $ManifestPath `
         -Version $version `
+        -Metadata $metadata `
         -AllowedExtraFiles $allowedExtraFiles
-    Write-Host "VERIFIED: version=$($version.ProductVersion) buildId=$($manifest.buildId) artifacts=$($manifest.artifacts.Count)"
+} elseif ($RequireManifest) {
+    throw "build manifest missing: $ManifestPath"
+}
+
+if (-not $SkipRuntimeIdentity) {
+    $expectedIdentity = $null
+    if ($null -ne $manifest) {
+        $expectedIdentity = [pscustomobject]@{
+            mode = [string]$manifest.identity.mode
+            versionName = [string]$manifest.identity.versionName
+            versionCode = [int]$manifest.identity.versionCode
+            releaseTag = [string]$manifest.identity.releaseTag
+            buildTime = [int]$manifest.identity.buildTime
+            commitHash = [string]$manifest.identity.commitHash
+            dirty = ConvertTo-BuildBool -Value $manifest.identity.dirty -Context 'manifest identity.dirty'
+        }
+    } elseif ($null -ne $metadata) {
+        $expectedIdentity = $metadata
+    } else {
+        throw 'Runtime identity verification requires a manifest or -MetadataPath.'
+    }
+
+    $probePath = Join-Path ([IO.Path]::GetTempPath()) (
+        'pili_verify_identity.' + $PID + '.' + [Guid]::NewGuid().ToString('N') + '.json'
+    )
+    try {
+        $identity = Invoke-BuildIdentityProbe `
+            -ExePath (Join-Path $ReleaseDir 'piliplus.exe') `
+            -WorkingDirectory $ReleaseDir `
+            -OutputPath $probePath
+        Assert-BuildIdentityMatchesMetadata `
+            -Identity $identity `
+            -Metadata $expectedIdentity `
+            -Context 'Final executable BuildConfig'
+    } finally {
+        if (Test-Path -LiteralPath $probePath) {
+            Remove-Item -LiteralPath $probePath -Force
+        }
+    }
 } else {
-    Write-Host "VERIFIED: version=$($version.ProductVersion) (no manifest requested)"
+    Write-Warning 'Runtime BuildConfig verification skipped by -SkipRuntimeIdentity.'
+}
+
+$runtimeStatus = if ($SkipRuntimeIdentity) { 'skipped' } else { 'verified' }
+if ($null -ne $manifest) {
+    Write-Host "VERIFIED: version=$($version.ProductVersion) buildId=$($manifest.buildId) mode=$($manifest.identity.mode) tag='$($manifest.identity.releaseTag)' commit=$($manifest.identity.commitHash) dirty=$($manifest.identity.dirty) artifacts=$($manifest.artifacts.Count) runtimeIdentity=$runtimeStatus"
+} else {
+    Write-Host "VERIFIED: version=$($version.ProductVersion) runtimeIdentity=$runtimeStatus (no manifest requested)"
 }
