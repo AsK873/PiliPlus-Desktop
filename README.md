@@ -60,7 +60,7 @@
 
   适配平台
 
-  Windows
+  Windows X64
 
 
 
