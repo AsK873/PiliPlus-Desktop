@@ -460,4 +460,3 @@ class _HoverCardState extends State<HoverCard> {
     );
   }
 }
-
