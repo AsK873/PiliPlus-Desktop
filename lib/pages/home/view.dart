@@ -6,7 +6,9 @@ import 'package:PiliPlus/common/widgets/desktop/desktop_content.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart'
     show desktopScrollbarLaneWidth;
-import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:PiliPlus/common/widgets/scroll_physics.dart'
+    show tabBarScrollPhysics;
+import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
@@ -15,9 +17,28 @@ import 'package:PiliPlus/utils/extension/context_ext.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/size_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:flutter/gestures.dart'
+    show PointerEvent, PointerDeviceKind;
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// 首页专用水平拖动识别器：拒绝鼠标，保留触控/触控板。
+///
+/// 仅传给首页 `TabBarView` 的 `horizontalDragGestureRecognizer`；
+/// 不改变公共 `tabBarView`/`CustomHorizontalDragGestureRecognizer` 的默认行为。
+class HomeTabHorizontalDragGestureRecognizer
+    extends CustomHorizontalDragGestureRecognizer {
+  HomeTabHorizontalDragGestureRecognizer();
+
+  @override
+  bool isPointerAllowed(PointerEvent event) {
+    if (event.kind == PointerDeviceKind.mouse) {
+      return false;
+    }
+    return super.isPointerAllowed(event);
+  }
+}
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -104,8 +125,15 @@ class _HomePageState extends CommonPageState<HomePage>
         tabBar,
         Expanded(
           child: onBuild(
-            tabBarView(
+            // 首页专用：拒绝鼠标作为水平拖动设备，避免鼠标在卡片上轻微横移
+            // 就被 TabBarView 的 PageView 抢占、取消卡片点击或翻页。
+            // 触控/触控板仍使用原有的水平滑动能力；鼠标滚轮不受影响。
+            TabBarView(
               controller: _homeController.tabController,
+              physics: tabBarScrollPhysics,
+              hitTestBehavior: HitTestBehavior.opaque,
+              horizontalDragGestureRecognizer:
+                  HomeTabHorizontalDragGestureRecognizer.new,
               children: _homeController.tabs.map((e) => e.page).toList(),
             ),
           ),

@@ -1,50 +1,48 @@
-﻿param(
+param(
     [string]$Version = '',
     [string]$Tag = '',
-    [int]$Code = 1,
-    [string]$Hash = 'LOCAL-TEST',
+    [int]$Code = 0,
+    [string]$Hash = '',
     [int]$Time = 0,
+    [string]$SourceRoot = '',
+    [object]$Dirty = $null,
     [string]$OutputPath = 'pili_release.local.json'
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'build-common.ps1')
 
-# 本地 Release 测试用元数据生成器。
-# 不调用 Git、不修改 pubspec.yaml、不覆盖已有文件。
-if (Test-Path $OutputPath) {
+# Legacy entry point; it no longer writes fixed LOCAL-TEST / empty-tag fake metadata.
+# For an Official build use build.ps1 or build-windows-release.ps1 -BuildMode Official.
+if (Test-Path -LiteralPath $OutputPath) {
     throw "Output already exists: $OutputPath. Choose another -OutputPath; this script never overwrites."
 }
-
-$versionName = $Version.Trim()
-if ([string]::IsNullOrWhiteSpace($versionName)) {
-    $pubspec = Get-Content -Path 'pubspec.yaml' -Raw -Encoding UTF8
-    $match = [regex]::Match($pubspec, '(?m)^version:\s*([\d\.]+)')
-    if (-not $match.Success) {
-        throw 'version not found in pubspec.yaml'
-    }
-    $versionName = $match.Groups[1].Value
+if (-not [string]::IsNullOrWhiteSpace($Tag)) {
+    throw 'Local metadata must not carry a Release tag. Use build.ps1 or build-windows-release.ps1 -BuildMode Official -Tag <tag>.'
 }
 
-$buildTime = if ($Time -gt 0) {
-    $Time
+$root = if ([string]::IsNullOrWhiteSpace($SourceRoot)) {
+    (Get-Location).Path
+} else {
+    (Resolve-Path -LiteralPath $SourceRoot).Path
 }
-else {
-    [int][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-}
-
-$data = [ordered]@{
-    'pili.name' = $versionName
-    'pili.code' = $Code
-    'pili.hash' = $Hash
-    'pili.time' = $buildTime
-    'pili.tag' = $Tag
+$productVersion = if ([string]::IsNullOrWhiteSpace($Version)) {
+    (Get-PubspecVersionInfo -PubspecPath (Join-Path $root 'pubspec.yaml')).ProductVersion
+} else {
+    (Get-VersionInfoFromString -Version $Version).ProductVersion
 }
 
-$data | ConvertTo-Json -Compress | Set-Content -Path $OutputPath -Encoding utf8
+$metadata = New-BuildMetadata `
+    -BuildMode Local `
+    -VersionName $productVersion `
+    -VersionCode $Code `
+    -BuildTime $Time `
+    -CommitHash $Hash `
+    -SourceRoot $root `
+    -BuildDir $root `
+    -Dirty $Dirty
+Write-BuildMetadataFile -Metadata $metadata -Path $OutputPath
 
 Write-Host "LOCAL TEST BUILD metadata: $OutputPath"
-Write-Host "  pili.name=$versionName pili.code=$Code pili.hash=$Hash pili.time=$buildTime"
-Write-Host "  pili.tag=$Tag"
-if ([string]::IsNullOrEmpty($Tag)) {
-    Write-Host '  WARNING: empty tag -> Windows automatic update check will be skipped.'
-}
+Write-Host "  pili.name=$($metadata.versionName) pili.code=$($metadata.versionCode) pili.hash=$($metadata.commitHash) pili.time=$($metadata.buildTime) pili.mode=$($metadata.mode) pili.dirty=$($metadata.dirty)"
+Write-Host '  pili.tag='

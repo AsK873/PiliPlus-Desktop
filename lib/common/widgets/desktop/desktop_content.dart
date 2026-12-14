@@ -60,12 +60,18 @@ Widget desktopLimitBox(
 
 /// 桌面端为卡片加 hover 反馈（视觉 + 可选悬停预取详情）；非桌面原样返回。
 /// [prefetchBvid] 非空时，鼠标在卡片上停留约 400ms 后预取该视频详情。
-Widget desktopCard(Widget card, {String? prefetchBvid}) =>
-    PlatformUtils.isDesktop
+Widget desktopCard(
+  Widget card, {
+  String? prefetchBvid,
+  String? diagId,
+  int? diagIndex,
+}) => PlatformUtils.isDesktop
     ? HoverCard(
         onHoverDelay: prefetchBvid == null
             ? null
             : () => PageUtils.prefetchVideoDetail(prefetchBvid),
+        diagId: diagId,
+        diagIndex: diagIndex,
         child: card,
       )
     : card;
