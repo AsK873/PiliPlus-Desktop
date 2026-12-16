@@ -161,3 +161,7 @@ test/**
 !test/common/widgets/image_viewer/*_test.dart
 !test/utils/
 !test/utils/update_version_test.dart
+# Keep the playback speed concurrency test tracked; other tests stay ignored.
+!test/plugin/
+!test/plugin/pl_player/
+!test/plugin/pl_player/playback_speed_concurrency_test.dart

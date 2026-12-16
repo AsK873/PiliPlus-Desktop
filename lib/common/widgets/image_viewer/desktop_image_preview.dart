@@ -103,6 +103,9 @@ const double _kMaxZoom = 10.0;
 const double _kZoomStep = 1.25;
 const double _kScaleEpsilon = 0.01;
 
+/// 长截图判定阈值：实际高度 / 宽度 >= 2.0。
+const double _kLongImageAspectRatio = 2.0;
+
 enum _PreviewScaleMode { fitAll, initial, original, custom }
 
 /// 桌面滚轮意图：普通滚轮切图，Ctrl+滚轮缩放。
@@ -112,6 +115,18 @@ DesktopPreviewWheelAction desktopPreviewWheelAction(bool controlPressed) =>
     controlPressed
     ? DesktopPreviewWheelAction.zoom
     : DesktopPreviewWheelAction.page;
+
+/// 使用图片实际宽高判断是否满足长截图阈值（高 / 宽 >= 2.0）。
+/// 宽高无效（非有限值或非正数）时返回 false。
+bool desktopPreviewIsLongImage({
+  required double width,
+  required double height,
+}) {
+  if (!width.isFinite || !height.isFinite || width <= 0 || height <= 0) {
+    return false;
+  }
+  return height / width >= _kLongImageAspectRatio;
+}
 
 /// 双击放大目标：Fit 小于 100% 时放大到 100%，否则不突破原图尺寸。
 double desktopPreviewDoubleTapScale(double fitScale) =>
@@ -746,21 +761,36 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
       display.height / _originalSize.height,
     );
     _fitScale = fit > 0 && fit.isFinite ? fit : 1.0;
-    // 严格 Fit：初始显示使用 fitScale，小图允许放大到显示区域。
-    _initialScale = _fitScale;
-    _minScale = math.min(_fitScale, 1.0);
-    _maxScale = math.max(_kMaxZoom, _fitScale);
-    // 布局/窗口/原图尺寸变化后统一回到 Fit；普通重建因尺寸相同直接返回。
+    final useLongPreview = _useLongPreview;
+    // 普通图片保持严格 Fit；长截图初始以宽度为准（小图最大 100%）。
+    _initialScale = useLongPreview
+        ? desktopPreviewInitialScale(
+            displayWidth: display.width,
+            imageWidth: _originalSize.width,
+          )
+        : _fitScale;
+    _minScale = math.min(
+      1.0,
+      desktopPreviewMinScale(_fitScale, _initialScale),
+    );
+    _maxScale = math.max(_kMaxZoom, math.max(_fitScale, _initialScale));
+    // 布局/窗口/原图尺寸变化后：普通图片回 Fit，长图回宽度优先的初始状态。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _displaySize != display) return;
       _doubleTapLocal = null;
-      _setFit();
+      if (useLongPreview) {
+        _setInitial();
+      } else {
+        _setFit();
+      }
     });
   }
 
-  Matrix4 _fitMatrix(Size display, double scale) {
+  Matrix4 _fitMatrix(Size display, double scale, {bool alignTop = false}) {
     final dx = (display.width - _originalSize.width * scale) / 2;
-    final dy = (display.height - _originalSize.height * scale) / 2;
+    final dy = alignTop
+        ? 0.0
+        : (display.height - _originalSize.height * scale) / 2;
     return Matrix4.identity()
       ..translateByDouble(dx, dy, 0, 1)
       ..scaleByDouble(scale, scale, scale, 1);
@@ -775,7 +805,11 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
 
   void _setInitial() {
     if (!mounted || _displaySize.isEmpty) return;
-    _zoomController.value = _fitMatrix(_displaySize, _initialScale);
+    _zoomController.value = _fitMatrix(
+      _displaySize,
+      _initialScale,
+      alignTop: _useLongPreview,
+    );
     _currentScale = _initialScale;
     _scaleMode = _PreviewScaleMode.initial;
   }
@@ -835,6 +869,16 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
 
   void _onDoubleTap() {
     final local = _doubleTapLocal ?? _displaySize.center(Offset.zero);
+    if (_useLongPreview) {
+      // 长截图：初始宽度适配 ↔ 100% 原图；Fit All 由底部控件负责。
+      if (_scaleMode == _PreviewScaleMode.original ||
+          (_currentScale - 1.0).abs() <= _kScaleEpsilon) {
+        _setInitial();
+      } else {
+        _applyZoom(1.0, local);
+      }
+      return;
+    }
     final target = desktopPreviewDoubleTapScale(_fitScale);
     if (_scaleMode == _PreviewScaleMode.original ||
         (_currentScale - target).abs() <= _kScaleEpsilon) {
@@ -843,6 +887,13 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
     }
     _applyZoom(target, local);
   }
+
+  bool get _useLongPreview =>
+      PlatformUtils.isDesktop &&
+      desktopPreviewIsLongImage(
+        width: _originalSize.width,
+        height: _originalSize.height,
+      );
 
   bool get _isZoomed => _currentScale > _fitScale * 1.01;
 
@@ -859,12 +910,22 @@ class _DesktopImagePageState extends State<_DesktopImagePage> {
           80.0,
           viewport.height - 92,
         );
-        final display = desktopPreviewImageSize(
-          viewportWidth: viewport.width,
-          viewportHeight: availableHeight,
-          aspectRatio: _aspectOf(widget.item),
-        );
-        _configureFor(Size(display.width, display.height), viewport);
+        final useLongPreview = _useLongPreview;
+        final Size display;
+        if (useLongPreview) {
+          display = Size(
+            math.max(0.0, viewport.width - _kMargin * 2),
+            math.max(0.0, availableHeight - _kMargin * 2),
+          );
+        } else {
+          final size = desktopPreviewImageSize(
+            viewportWidth: viewport.width,
+            viewportHeight: availableHeight,
+            aspectRatio: _aspectOf(widget.item),
+          );
+          display = Size(size.width, size.height);
+        }
+        _configureFor(display, viewport);
         final scale = _currentScale;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
