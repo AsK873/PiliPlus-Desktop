@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer;
+import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
 import 'dart:convert' show ascii, utf8;
 import 'dart:io' show Platform;
 import 'dart:math' show max, min;
@@ -51,7 +51,7 @@ import 'package:PiliPlus/utils/utils.dart';
 import 'package:archive/archive.dart' show getCrc32;
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:easy_debounce/easy_throttle.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter/services.dart' show HapticFeedback, DeviceOrientation;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:flutter_volume_controller/flutter_volume_controller.dart';
@@ -105,9 +105,21 @@ class PlPlayerController
 
   int _playerCount = 0;
 
+  /// 是否已经进入最终销毁流程；销毁后不再提交倍速请求。
+  bool _isDisposed = false;
+
   late double lastPlaybackSpeed = 1.0;
   final RxDouble _playbackSpeed = Pref.playSpeedDefault.obs;
   late final RxDouble _longPressSpeed = Pref.longPressSpeedDefault.obs;
+
+  /// 最新请求的目标倍速；与已提交的 [_playbackSpeed] 分开，连续请求只保留最新值。
+  late double _desiredPlaybackSpeed = _playbackSpeed.value;
+
+  /// 当前播放器引擎最近一次成功写入的倍速；null 表示尚无播放器或引擎尚未同步。
+  double? _enginePlaybackSpeed;
+
+  /// 单飞 drain 正在运行时非 null；此时新请求只更新 [_desiredPlaybackSpeed]。
+  Future<void>? _speedDrainFuture;
 
   static bool get _initialMuted =>
       PlatformUtils.isDesktop && (Pref.isMuted || Pref.desktopVolume <= 0);
@@ -811,6 +823,7 @@ class PlPlayerController
         _removeListeners();
         _videoPlayerController?.dispose();
         _videoPlayerController = null;
+        _enginePlaybackSpeed = null;
         _videoController = null;
         return;
       }
@@ -953,6 +966,7 @@ class PlPlayerController
         return;
       }
       _videoPlayerController = player;
+      _enginePlaybackSpeed = null;
       if (isAnim && superResolutionType.value != .disable) {
         await setShader();
       }
@@ -1013,10 +1027,8 @@ class PlPlayerController
     if (_instance == null) return;
     // 设置倍速
     if (_videoPlayerController != null) {
-      final speed = isLive ? 1.0 : playbackSpeed;
-      if (_videoPlayerController!.state.rate != speed) {
-        await setPlaybackSpeed(speed);
-      }
+      final speed = isLive ? 1.0 : _desiredPlaybackSpeed;
+      await setPlaybackSpeed(speed);
     }
     _initVideoFit();
 
@@ -1263,9 +1275,10 @@ class PlPlayerController
   /// 长按倍速前的「正常速度」。
   ///
   /// 只在进入长按（[setLongPressStatus]）与长按期间手动改速（[setPlaybackSpeed]）
-  /// 时写入，长按收尾读它恢复并置空。与 [lastPlaybackSpeed]（仅供弹幕时长换算
-  /// 记录「上一个速度」）分开存放，避免收尾时读到「长按倍速」本身而把速度锁死；
-  /// 因此收尾是**幂等**的：重复收尾也只会回到正常速度。
+  /// 时写入，长按收尾读它恢复并置空。进入长按时取最新正常目标速度
+  /// [_desiredPlaybackSpeed] 作为基线，避免读取尚未提交的 [_playbackSpeed]。
+  /// 与 [lastPlaybackSpeed]（供提示与兜底）分开存放；收尾是**幂等**的：
+  /// 重复收尾也只会回到正常速度。
   double? _speedBeforeLongPress;
 
   // ---- 窗口输入稳定期 ----
@@ -1374,6 +1387,9 @@ class PlPlayerController
 
   /// 设置倍速（倍速菜单 / 快捷键 / 初始化恢复等外部入口）
   Future<void> setPlaybackSpeed(double speed) async {
+    if (_isDisposed) {
+      return;
+    }
     // 长按进行中手动改速：这是用户新的正常速度，长按收尾应恢复到它
     if (longPressStatus.value) {
       _speedBeforeLongPress = speed;
@@ -1383,39 +1399,168 @@ class PlPlayerController
 
   /// 真正写引擎倍速：外部入口 [setPlaybackSpeed] 与长按倍速都经这里。
   ///
-  /// 速度无变化时**不写任何状态**：既不改 [lastPlaybackSpeed]（弹幕时长换算的
-  /// 「上一个速度」），也不重算弹幕时长——否则一次空调用就会把「上一个速度」
-  /// 污染成长按倍速，后续收尾再读它时就会把播放速度重新拉到长按倍速。
-  Future<void> _applyPlaybackSpeed(double speed) async {
-    if (speed == _videoPlayerController?.state.rate) {
+  /// 连续请求只保留最新目标（[_desiredPlaybackSpeed]），由单飞 drain 依次写入。
+  /// 因此不能因为当前引擎/已提交速度与目标相同就丢弃请求：旧请求可能仍在排队
+  /// 或执行中，跳过会导致旧倍速在之后覆盖新目标。
+  Future<void> _applyPlaybackSpeed(double speed) {
+    if (_isDisposed) {
+      return Future.value();
+    }
+    _desiredPlaybackSpeed = speed;
+    final draining = _speedDrainFuture;
+    if (draining != null) {
+      return draining;
+    }
+    if (_videoPlayerController == null) {
+      // 没有播放器时只提交逻辑状态；等播放器创建后由 _initializePlayer 重新写入。
+      _commitPlaybackSpeedWithoutEngine(speed);
+      return Future.value();
+    }
+    if (_enginePlaybackSpeed == speed) {
+      return Future.value();
+    }
+    final completer = Completer<void>();
+    _speedDrainFuture = completer.future;
+    unawaited(_drainPlaybackSpeed(completer));
+    return completer.future;
+  }
+
+  /// 单飞 drain：反复写入直到当前引擎追上最新目标。
+  Future<void> _drainPlaybackSpeed(Completer<void> completer) async {
+    try {
+      while (true) {
+        if (_isDisposed) {
+          _enginePlaybackSpeed = null;
+          break;
+        }
+        final player = _videoPlayerController;
+        if (player == null) {
+          _commitPlaybackSpeedWithoutEngine(_desiredPlaybackSpeed);
+          break;
+        }
+        final speed = _desiredPlaybackSpeed;
+        if (_enginePlaybackSpeed == speed) {
+          break;
+        }
+        final previousSpeed = _playbackSpeed.value;
+        try {
+          await player.setRate(speed);
+        } catch (_) {
+          // 写入失败后引擎是否已按目标生效未知，先标记为未同步。
+          _enginePlaybackSpeed = null;
+          if (_isDisposed) {
+            break;
+          }
+          if (!identical(_videoPlayerController, player)) {
+            if (_videoPlayerController == null) {
+              _commitPlaybackSpeedWithoutEngine(_desiredPlaybackSpeed);
+              break;
+            }
+            continue;
+          }
+          // 失败期间已出现更新的目标请求：本次失败不计入最新目标，继续处理。
+          // 若目标仍是本轮失败值，则保留异常传播，避免对同一失败目标无限重试。
+          if (_desiredPlaybackSpeed != speed) {
+            continue;
+          }
+          rethrow;
+        }
+        if (_isDisposed) {
+          _enginePlaybackSpeed = null;
+          break;
+        }
+        if (!identical(_videoPlayerController, player)) {
+          _enginePlaybackSpeed = null;
+          if (_videoPlayerController == null) {
+            _commitPlaybackSpeedWithoutEngine(_desiredPlaybackSpeed);
+            break;
+          }
+          // 播放器已被替换：不要把旧播放器的结果提交到新播放器，直接继续下一轮。
+          continue;
+        }
+        _enginePlaybackSpeed = speed;
+        _playbackSpeed.value = speed;
+        lastPlaybackSpeed = previousSpeed;
+        _updatePlaybackState();
+        _updateDanmakuSpeed(previousSpeed, speed);
+      }
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+    } catch (err, stackTrace) {
+      _enginePlaybackSpeed = null;
+      if (!completer.isCompleted) {
+        if (_isDisposed) {
+          // 销毁期间的在途写入失败不应再向调用方抛异步异常。
+          completer.complete();
+        } else {
+          completer.completeError(err, stackTrace);
+        }
+      }
+    } finally {
+      _speedDrainFuture = null;
+    }
+  }
+
+  /// 播放器不存在时只提交逻辑倍速；引擎写入留待播放器创建后的初始化恢复。
+  void _commitPlaybackSpeedWithoutEngine(double speed) {
+    if (_isDisposed) {
       return;
     }
-    lastPlaybackSpeed = playbackSpeed;
-
-    await _videoPlayerController?.setRate(speed);
-    _playbackSpeed.value = speed;
-    _updatePlaybackState();
-    if (danmakuController != null) {
-      try {
-        DanmakuOption currentOption = danmakuController!.option;
-        double defaultDuration = currentOption.duration * lastPlaybackSpeed;
-        double defaultStaticDuration =
-            currentOption.staticDuration * lastPlaybackSpeed;
-        DanmakuOption updatedOption = currentOption.copyWith(
-          duration: defaultDuration / speed,
-          staticDuration: defaultStaticDuration / speed,
-        );
-        danmakuController!.updateOption(updatedOption);
-      } catch (_) {}
+    final previousSpeed = _playbackSpeed.value;
+    _enginePlaybackSpeed = null;
+    if (previousSpeed == speed) {
+      return;
     }
+    _playbackSpeed.value = speed;
+    lastPlaybackSpeed = previousSpeed;
+    _updateDanmakuSpeed(previousSpeed, speed);
+  }
+
+  /// 用本次 drain 的局部旧速度快照换算弹幕时长，避免读取被并发改写的字段。
+  void _updateDanmakuSpeed(double previousSpeed, double speed) {
+    if (danmakuController == null) {
+      return;
+    }
+    try {
+      final currentOption = danmakuController!.option;
+      final defaultDuration = currentOption.duration * previousSpeed;
+      final defaultStaticDuration =
+          currentOption.staticDuration * previousSpeed;
+      final updatedOption = currentOption.copyWith(
+        duration: defaultDuration / speed,
+        staticDuration: defaultStaticDuration / speed,
+      );
+      danmakuController!.updateOption(updatedOption);
+    } catch (_) {}
   }
 
   // 还原默认速度
   double playSpeedDefault = Pref.playSpeedDefault;
   Future<void> setDefaultSpeed() async {
-    await _videoPlayerController?.setRate(playSpeedDefault);
-    _playbackSpeed.value = playSpeedDefault;
+    await setPlaybackSpeed(playSpeedDefault);
   }
+
+  @visibleForTesting
+  void debugSetVideoPlayerController(Player? player) {
+    _videoPlayerController = player;
+    _enginePlaybackSpeed = null;
+  }
+
+  @visibleForTesting
+  Future<void> debugInitializePlayer() => _initializePlayer();
+
+  @visibleForTesting
+  double get debugDesiredPlaybackSpeed => _desiredPlaybackSpeed;
+
+  @visibleForTesting
+  double? get debugEnginePlaybackSpeed => _enginePlaybackSpeed;
+
+  @visibleForTesting
+  bool get debugSpeedDrainActive => _speedDrainFuture != null;
+
+  @visibleForTesting
+  double? get debugSpeedBeforeLongPress => _speedBeforeLongPress;
 
   /// 播放视频
   Future<void> play({bool repeat = false, bool hideControls = true}) async {
@@ -1592,7 +1737,7 @@ class PlPlayerController
 
   /// 设置长按倍速状态 live模式下禁用
   Future<void> setLongPressStatus(bool val) async {
-    if (isLive) {
+    if (_isDisposed || isLive) {
       return;
     }
     // 只拦「进入长按」；收尾（val == false）永远执行：松手事件一旦在窗口状态
@@ -1607,9 +1752,9 @@ class PlPlayerController
     if (val) {
       if (playerStatus.isPlaying) {
         longPressStatus.value = val;
-        // 记录正常速度（只在进入时记录一次）；长按倍速由它推算，
-        // 这样即使「进入」被重复执行也不会累乘（1.5×→3×→6×）
-        final normalSpeed = playbackSpeed;
+        // 记录最新正常目标速度（只在进入时记录一次）；长按倍速由它推算，
+        // 这样即使「进入」被重复执行也不会累乘（1.5×→3×→6×）。
+        final normalSpeed = _desiredPlaybackSpeed;
         _speedBeforeLongPress = normalSpeed;
         HapticFeedback.lightImpact();
         await _applyPlaybackSpeed(
@@ -1898,6 +2043,7 @@ class PlPlayerController
     }
 
     _playerCount = 0;
+    _isDisposed = true;
     if (removeSafeArea) {
       showSystemBar();
     }
@@ -1944,6 +2090,7 @@ class PlPlayerController
     }
     _videoPlayerController?.dispose();
     _videoPlayerController = null;
+    _enginePlaybackSpeed = null;
     _videoController = null;
     _instance = null;
     videoPlayerServiceHandler?.clear();
