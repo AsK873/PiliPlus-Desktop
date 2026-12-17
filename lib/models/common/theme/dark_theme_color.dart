@@ -4,13 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 /// 桌面端深色模式的背景配色方案（仅深色模式 + 桌面端生效）。
 ///
-/// [standard] 是当前确认的全局色彩规范；[black] 保留原有独立黑色主题。
+/// [standard] 使用 PiliPlus-PC 全局色彩规范；
+/// [black] 保留原有独立黑色主题。
 /// 卡片、弹窗、搜索框、文字与图标仍走 ColorScheme，不在此列。
 enum DarkThemeColor implements EnumWithLabel {
-  /// 标准：PiliPlus-PC 全局色彩规范（侧栏与内容区统一全局背景）
+  /// 标准：侧栏与内容区采用不同层级的中性色
   standard(
     '标准',
-    AppThemeColors.darkBackground,
+    AppThemeColors.darkSidebar,
     AppThemeColors.darkBackground,
   ),
 
