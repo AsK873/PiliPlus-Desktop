@@ -7,13 +7,14 @@ import 'package:material_ui/material_ui.dart';
 /// 品牌色、文字色、图标色、强调色仍由 ColorScheme / BiliColors 提供。
 /// 非桌面端不应用这些固定色，保持原有各平台主题。
 abstract final class AppThemeColors {
-  static const lightBackground = Color(0xFFF3F3F3);
-  static const lightSidebar = Color(0xFFEBEBEB);
+  static const lightBackground = Color(0xFFF4F5F7);
+  static const lightSidebar = Color(0xFFECEEF1);
   static const lightLayer = Color(0xFFFFFFFF);
-  static const lightPlaylist = Color(0xFFE5E5E5);
+  static const lightPlaylist = Color(0xFFFFFFFF);
 
   static const darkBackground = Color(0xFF252629);
-  static const darkLayer = Color(0xFF35383D);
+  static const darkSidebar = Color(0xFF1B1C1F);
+  static const darkLayer = Color(0xFF303338);
   static const darkPlaylist = Color(0xFF303338);
 
   /// surfaceContainerHigh/Highest 的统一派生系数。
@@ -27,7 +28,7 @@ abstract final class AppThemeColors {
       brightness == Brightness.dark ? darkBackground : lightBackground;
 
   static Color sidebar(Brightness brightness) =>
-      brightness == Brightness.dark ? darkBackground : lightSidebar;
+      brightness == Brightness.dark ? darkSidebar : lightSidebar;
 
   static Color layer(Brightness brightness) =>
       brightness == Brightness.dark ? darkLayer : lightLayer;
